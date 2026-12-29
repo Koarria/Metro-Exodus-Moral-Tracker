@@ -1,0 +1,5 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+#counter { width: 100%; display: flex; align-items: center; padding: 8px; white-space: nowrap; line-height: 1.3; font-variant-numeric: tabular-nums; }
+#counter[hidden] { display: none; }
+#counter span { flex: 0 0 auto; paint-order: stroke fill; }

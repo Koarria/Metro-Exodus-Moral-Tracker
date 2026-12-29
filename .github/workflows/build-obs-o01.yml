@@ -1,0 +1,44 @@
+name: Build Metro Exodus OBS O01 (Windows x64)
+on:
+  push:
+    branches: [obs-o01]
+    paths:
+      - "obs/**"
+      - ".github/workflows/build-obs-o01.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  obs:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: obs
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13.12'
+          architecture: x64
+      - name: Test model, local HTTP and Tk configuration
+        run: |
+          python -m unittest -v test_obs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python obs_app.py --self-test
+      - name: Set up executable build and browser test
+        run: python -m pip install --only-binary=:all: pyinstaller==6.22.3 playwright==1.62.0
+      - name: Test real browser live updates
+        run: python test_browser.py
+      - name: Build and verify Windows EXE
+        run: python build_obs.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Metro-Exodus-OBS-O01-Windows-x64
+          path: obs/dist/
+          if-no-files-found: error
+          retention-days: 30
