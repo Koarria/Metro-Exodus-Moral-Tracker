@@ -1,0 +1,58 @@
+name: Publish tested OBS Edition O01
+on:
+  push:
+    branches: [main]
+    paths: ['release-notes/obs-v1.0.0-beta.1.md', '.github/workflows/publish-obs.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact tested OBS archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $name = "Metro-Exodus-OBS-1.0.0-beta-Windows-x64.zip"
+          $zip = "dist/$name"
+          curl.exe --retry 2 --fail --silent --show-error --location -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/18146632674/zip" -o $zip
+          if ($LASTEXITCODE -ne 0) { throw "Artifact download failed" }
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -cne "4bc1c4c6b632509c060cd462bee56695719e8980b073b7217fec9a94074047ba") { throw "ZIP checksum mismatch" }
+          Expand-Archive -LiteralPath $zip -DestinationPath verify
+          if (-not (Select-String -Path verify/BUILD_INFO.txt -SimpleMatch "Commit: f7b4cb0be99a6a4b49ce21b56e70f79a760ff097")) { throw "Unexpected source revision" }
+          $exe = "verify/Metro_Exodus_OBS.exe"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = ((Get-Content verify/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
+          if ($hash -cne $expected) { throw "EXE checksum mismatch" }
+          "$actual  $name" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Write-Host "Verified exact tested archive and EXE: $hash"
+      - name: Publish standalone OBS release without replacing existing releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "obs-v1.0.0-beta.1"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release already exists; not overwriting it."
+            exit 0
+          }
+          $existing = git ls-remote --tags origin "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Cannot inspect remote tag" }
+          if ($existing) { throw "Tag exists without a release; inspect manually." }
+          gh release create $tag dist/Metro-Exodus-OBS-1.0.0-beta-Windows-x64.zip dist/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --target f7b4cb0be99a6a4b49ce21b56e70f79a760ff097 --title "Metro Exodus OBS Edition 1.0.0 Beta" --notes-file release-notes/obs-v1.0.0-beta.1.md --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw "OBS release publication failed" }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName,url,assets,isPrerelease
+          if ($LASTEXITCODE -ne 0) { throw "Cannot verify published release" }

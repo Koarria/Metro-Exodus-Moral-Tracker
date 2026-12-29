@@ -6,7 +6,13 @@ A **read-only in-game moral tracker** for the Windows x64 Steam Enhanced Edition
 
 [Deutsch](README.de.md) · [Test builds / GitHub Actions](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/actions) · [Releases](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases)
 
-## Features
+## OBS Edition (for streaming)
+
+[Download the standalone OBS Edition 1.0.0 Beta](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/obs-v1.0.0-beta.1) · [Setup and source](obs/README.md).
+
+The OBS version requires only its portable EXE, not the in-game DLL. It provides two live counters, three editable texts, independent visibility and configurable styling at a fixed local browser-source URL: `http://127.0.0.1:8766/obs`. Settings update live. Both variants can run together.
+
+## In-game mod features
 
 - Live moral points, regional point targets and a spoiler-minimized good-ending forecast.
 - Automatic chapter detection. Chapter outcomes are displayed without character names.

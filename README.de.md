@@ -4,7 +4,13 @@
 
 [English](README.md) · [Testversionen / GitHub Actions](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/actions) · [Veröffentlichungen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases)
 
-## Funktionen
+## OBS Edition (für Streamer)
+
+[Eigenständige OBS Edition 1.0.0 Beta herunterladen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/obs-v1.0.0-beta.1) · [Anleitung und Quellcode](obs/README.md).
+
+Für OBS ist nur die portable EXE nötig, nicht die Ingame-DLL. Zwei Live-Zähler und drei Textfelder sind einzeln ein-/ausblendbar und frei gestaltbar. Die lokale Browserquelle `http://127.0.0.1:8766/obs` übernimmt Änderungen automatisch. Beide Varianten können parallel laufen.
+
+## Funktionen der Ingame-Mod
 
 - Live-Moralpunkte, Gebietsziel und spoilerarme Prognose zum guten Ende.
 - Automatische Kapitelerkennung; Kapitel-Ausgänge ohne Begleiternamen.
