@@ -1,6 +1,6 @@
 # Metro Exodus Enhanced Edition – Moral Tracker
 
-**Version 1.0.0 Beta – M06 Release-Kandidat.** Ein Ingame-HUD für die getestete Steam Enhanced Edition unter Windows x64 (DirectX 12). Kein Python, Zusatzprogramm, Webserver oder Internet während des Spielens nötig.
+**Version 1.0.0 Beta.** [Beta herunterladen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1). Ein Ingame-HUD für die getestete Steam Enhanced Edition unter Windows x64 (DirectX 12). Kein Python, Zusatzprogramm, Webserver oder Internet während des Spielens nötig.
 
 [English](README.md) · [Testversionen / GitHub Actions](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/actions) · [Veröffentlichungen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases)
 
@@ -37,7 +37,7 @@ Die `MetroExodusMoralTracker.ini` erlaubt unter `[Hotkeys]` zwei verschiedene Ta
 Unterstützt wird ausschließlich die geprüfte Steam Enhanced Edition mit SHA-256 der `MetroExodus.exe`:
 `4cd2d25479ff0b574e89bcb0351f73028bf3a232762423a5a24a5b206170f572`.
 
-Andere EXE-Versionen, die Original-Ausgabe und DLCs werden nicht unterstützt. Bei unbekannter EXE werden keine Moralwerte ausgewertet. Andere injizierte DLLs und Grafikkonfigurationen sind nicht garantiert kompatibel. Spieltests bisher unter Windows 11.
+Andere EXE-Versionen, die Original-Ausgabe und DLCs werden nicht unterstützt. Bei unbekannter EXE werden keine Moralwerte ausgewertet. Andere injizierte DLLs und Grafikkonfigurationen sind nicht garantiert kompatibel. Spieltests bisher unter Windows 11. Der automatische DX12-Test bei 1440p mit allen Taiga-Aufgaben ist in beiden Sprachvarianten bestanden; ein tatsächlicher 1440p-Spieltest steht noch aus. Die Beta-ZIPs sind die unveränderten M06-Testpakete einschließlich ihrer ursprünglichen Kandidaten-Dokumentation.
 
 Der Punktestand wird aus dem Spiel ausgelesen; Punkte und Spielstände werden nicht verändert. Aufgabenmarkierungen können vereinzelt fehlen, uneindeutig sein oder beim Entladen von Skripten bzw. Neuladen verloren gehen. Grün: erledigt. Gelb: vermutlich/unklar. Rot: erkannter oder vermuteter Abzug. Stern: Details noch nicht vollständig bestätigt. Die Punktesumme ist unabhängig von der Aufgabenzuordnung. Das Ziel der Kaspischen Wüste ist als ungefähr gekennzeichnet, bis der Live-Zähler unabhängig bestätigt ist. Negative Kapitelausgänge und einzelne Auslöser sind noch nicht vollständig praktisch bestätigt. Die Enden-Prognose ist keine Garantie.
 

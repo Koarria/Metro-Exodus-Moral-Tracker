@@ -2,7 +2,7 @@
 
 A **read-only in-game moral tracker** for the Windows x64 Steam Enhanced Edition of Metro Exodus (DirectX 12). No Python, external program, web server or internet connection is required to use it.
 
-**Version 1.0.0 Beta – M06 release candidate.** German and English builds share the same logic. The first public release is pending final in-game checks.
+**Version 1.0.0 Beta.** German and English builds share the same logic. [Download the beta release](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1).
 
 [Deutsch](README.de.md) · [Test builds / GitHub Actions](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/actions) · [Releases](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases)
 
@@ -58,6 +58,6 @@ cmake --build build-en --config Release --parallel
 ctest --test-dir build-en -C Release --output-on-failure
 ```
 
-Use `-DMETRO_LANGUAGE=DE` and a separate build directory for German. The DLL is in the build directory's `Release` folder. GitHub Actions builds both languages, runs regression and DX12 WARP smoke tests and creates artifacts with SHA-256 and source commit information. WARP checks are not a substitute for in-game testing.
+Use `-DMETRO_LANGUAGE=DE` and a separate build directory for German. The DLL is in the build directory's `Release` folder. GitHub Actions builds both languages, runs regression and DX12 WARP smoke tests and creates artifacts with SHA-256 and source commit information. WARP checks are not a substitute for in-game testing. Both language variants passed the automated 1440p Taiga stress layout test, but actual 1440p in-game testing is still outstanding. The public beta ZIPs preserve the exact tested M06 artifacts, including their original candidate documentation.
 
 This is an unofficial fan-made mod and is not affiliated with the game developers or publishers. No game executable, original game assets or saves are distributed. Third-party code and fonts retain their respective licenses. The original project source is publicly viewable; no general redistribution license is granted at this time.

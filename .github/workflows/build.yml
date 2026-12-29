@@ -2,6 +2,14 @@ name: Build Metro Exodus Moral Tracker (Windows x64)
 on:
   push:
     branches: [main]
+    # Build when implementation, dependencies, tests, or runtime configuration change.
+    # For CI-only changes, run the workflow manually.
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "licenses/**"
+      - "CMakeLists.txt"
+      - "MetroExodusMoralTracker.ini"
   workflow_dispatch:
 permissions:
   contents: read

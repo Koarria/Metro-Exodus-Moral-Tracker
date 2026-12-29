@@ -1,0 +1,53 @@
+name: Publish tested 1.0.0 beta
+on:
+  push:
+    branches: [main]
+    paths: ['release-notes/v1.0.0-beta.1.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: deb9fbc6531e861b86b1e1f87b528a807332b1b3
+      TAG: v1.0.0-beta.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact tested archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cd dist
+          de=Metro-Exodus-Moral-Tracker-1.0.0-beta-DE-Windows-x64.zip
+          en=Metro-Exodus-Moral-Tracker-1.0.0-beta-EN-Windows-x64.zip
+          # Curl follows the short-lived artifact redirect without forwarding the Authorization header to a different host.
+          curl --retry 2 --fail --silent --show-error --location -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/18145196401/zip" -o "$de"
+          curl --retry 2 --fail --silent --show-error --location -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/18145287282/zip" -o "$en"
+          printf '%s  %s\n' cb83c13f531899f08fe63b08cb67d95982f6a4f31fcf593e8ff1794e50cad2db "$de" 9811835c26d85b0bf096c9746120f123909e17563ea37a1a19e35fd79c235381 "$en" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          test "$(unzip -p "$de" dinput8.dll | sha256sum | cut -d' ' -f1)" = 5ee02bef521144861a99cc82bb3667f91a356dda9ebf56ffcb23459035e9697d
+          test "$(unzip -p "$en" dinput8.dll | sha256sum | cut -d' ' -f1)" = d4adbec83aa1cd48d137d728fbb4a3f39dd3bdaa2c0137a099c5392675d1b1ef
+          for package in "$de" "$en"; do
+            unzip -p "$package" BUILD_INFO.txt | grep -F "Source commit: $SOURCE_SHA"
+          done
+      - name: Publish permanent prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "Metro Exodus Moral Tracker 1.0.0 Beta" \
+            --notes-file release-notes/v1.0.0-beta.1.md \
+            --prerelease
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,tagName,isPrerelease,assets
