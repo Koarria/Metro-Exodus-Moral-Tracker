@@ -233,7 +233,7 @@ TaskResult TaskReader::update(Memory& m,Addr b,const Snapshot& s,std::uint64_t n
     p->prior_regional=current;
     if(!same)return empty;
     auto result=regional_marks(s,current);
-    if(s.edition==Edition::standard)for(auto& [key,mark]:result.marks){
+    if(s.edition==Edition::standard)for(auto& [task_key,mark]:result.marks){
         if(mark.mark==Mark::done)mark.mark=Mark::likely;
         if(mark.mark==Mark::deduction)mark.mark=Mark::likely_deduction;
     }

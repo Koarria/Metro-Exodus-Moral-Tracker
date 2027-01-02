@@ -1,5 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include "renderer_dx12.h"
+#ifdef METRO_STANDARD_ONLY
+#include "tracker_core.h"
+#endif
 #include <MinHook.h>
 #include <wrl/client.h>
 #include <array>
@@ -81,6 +84,47 @@ struct Transition {
     explicit Transition(IDXGISwapChain* sc){renderer_transition_begin(sc);}
     ~Transition(){renderer_transition_end();}
 };
+#if defined(METRO_STANDARD_ONLY) && !defined(METRO_RENDERER_TEST)
+// The original 2020 DX12 renderer rebuilds its buffers as a single operation.
+// At the failing call it had already called ResizeBuffers and GetBuffer.
+// Suspend our backend *before* the outer rebuild, not merely during DXGI calls.
+// Exact instruction + vtable guards; never assume a new binary is compatible.
+using RebuildFn=void(__fastcall*)(void*);
+std::atomic<RebuildFn> rebuild_original{nullptr};
+void __fastcall rebuild_hook(void* self){
+    Transition guard(nullptr);
+    rebuild_original.load(std::memory_order_acquire)(self);
+}
+struct LocalMemory final : tracker::Memory {
+    bool read(tracker::Addr a,void* out,std::size_t n) override{
+        SIZE_T actual=0;
+        return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(a),out,n,&actual)&&actual==n;
+    }
+};
+bool install_standard_rebuild_guard(){
+    LocalMemory m;
+    const auto b=reinterpret_cast<tracker::Addr>(GetModuleHandleW(nullptr));
+    constexpr tracker::Addr rebuild=0x2aee40;
+    const tracker::Signature checks[]={
+        {rebuild,"40555356574154415541564157488d6c24e14881ecb80000004c8bf9488d0dcd47e601ff15af65d800498b87b0630000"},
+        {0x2aed83,"4c8b118944242041ff5268"},
+        {0x2af72e,"4c8d4d77498b8f385f00004c8d05386923014c897577418bd4488b01ff5048"},
+        {0x2a1874,"488b0e488b01ff5050"}
+    };
+    for(const auto& sig:checks)if(!tracker::verify(m,b,sig))return false;
+    tracker::Addr slot=0;
+    if(!m.read(b+0x14e5d98,&slot,sizeof slot)||slot!=b+rebuild)return false;
+    auto target=reinterpret_cast<void*>(b+rebuild);
+    void* trampoline=nullptr;
+    if(MH_CreateHook(target,reinterpret_cast<void*>(&rebuild_hook),&trampoline)!=MH_OK)return false;
+    rebuild_original.store(reinterpret_cast<RebuildFn>(trampoline),std::memory_order_release);
+    if(MH_EnableHook(target)==MH_OK)return true;
+    MH_RemoveHook(target);
+    rebuild_original.store(nullptr,std::memory_order_release);
+    return false;
+}
+#endif
+
 
 template<std::size_t I> HRESULT STDMETHODCALLTYPE present_hook(IDXGISwapChain* sc,UINT sync,UINT flags){
     auto original=tables().present.get<I>();
@@ -180,6 +224,11 @@ bool start_dxgi_hooks() noexcept{
         if(mh!=MH_OK&&mh!=MH_ERROR_ALREADY_INITIALIZED){
             return false;
         }
+#if defined(METRO_STANDARD_ONLY) && !defined(METRO_RENDERER_TEST)
+        // Do not install a rendering backend if the rebuild guard cannot be
+        // installed safely. The memory reader remains read-only.
+        if(!install_standard_rebuild_guard())return false;
+#endif
         // DXGI exports and the live factory methods are intercepted BEFORE
         // forwarding the first DirectInput create when the game calls early.
         // If a factory existed already, the probe's identical method code also

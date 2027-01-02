@@ -1,6 +1,6 @@
 # Metro Exodus – Moral Tracker
 
-A **read-only in-game moral tracker** for Metro Exodus on Windows x64 (DirectX 12). The published beta supports Steam Enhanced Edition; this development branch adds Standard Edition support (not yet verified in-game). No Python, external program, web server or internet connection is required to use it.
+A **read-only in-game moral tracker** for Metro Exodus on Windows x64 (DirectX 12). The published beta supports Steam Enhanced Edition; this development branch builds a separate test DLL for Standard Edition only. No Python, external program, web server or internet connection is required to use it.
 
 **Version 1.0.0 Beta.** German and English builds share the same logic. [Download the beta release](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1).
 
@@ -24,7 +24,7 @@ The OBS version requires only its portable EXE, not the in-game DLL. It provides
 
 1. Close the game.
 2. Download the **English** (EN) or **German** (DE) ZIP from the release (or the matching test artifact in Actions during development). Extract it.
-3. Find the installation directory of the desired edition using Steam's **Manage → Browse local files**.
+3. Find the Standard Edition installation directory using Steam's **Manage → Browse local files**.
 4. Back up any existing `dinput8.dll`. Do not overwrite another mod's loader. Copy the tracker DLL and INI next to `MetroExodus.exe`. To upgrade this tracker, replace its DLL; you may keep your INI preferences.
 5. Select DirectX 12 in the Standard Edition and start the game.
 
@@ -46,9 +46,9 @@ Edit `MetroExodusMoralTracker.ini` while the game is closed:
 
 ## Compatibility and limitations
 
-**Development branch P02 — not a public release.** The same DLL supports both layouts. The current Standard patch_04 scripts confirm the same regional targets: Volga 1, Caspian 70, Taiga 16. Hint lists and task readers have been adapted. Standard runtime states and achievement markers are not yet verified in-game; regional task marks are conservative, and absence of companion markers is not treated as failure. Select DirectX 12 in the Standard Edition. DirectX 11, other storefront builds and DLC are not validated. The OBS Edition is unchanged.
+**Development branch P03 — Standard Edition only, not a public release.** Keep the existing published Enhanced DLL unchanged. P02 displayed the expected values in the first Taiga test, but the game crashed while rebuilding DX12 backbuffers during a cutscene. P03 suspends HUD rendering for the verified full engine rebuild and retires overlay GPU work before transitions. The fix is not yet verified in-game. The effective Standard patch_04 scripts confirm Volga 1, Caspian 70, Taiga 16. Task marks remain conservative; missing companion markers are not treated as failure. DirectX 12 is required. DirectX 11, other storefronts and DLC are not validated. OBS Edition is unchanged.
 
-This branch selects a layout using specific machine-code checks instead of a whole-file SHA-256 lock. An update can remain compatible if the verified addresses and layouts are unchanged. Unrecognized or ambiguous layouts are rejected. There is no runtime diagnostic logger; a future troubleshooting build would be separate. See [port status](PORT_STANDARD.md).
+The isolated Standard DLL uses only the Standard layout. There is no whole-file SHA-256 lock. Structural checks protect memory reads and the game-specific graphics transition; if these structures change, the unsafe HUD is not enabled. There is no runtime diagnostic logger; a future troubleshooting build would be separate. See [port status](PORT_STANDARD.md).
 
 The tracker reads the game's signed moral ledger; it does not change points or save files. Task marks are inferred from known script states and points, and may be missing, ambiguous or lost when scripts are unloaded or a checkpoint is reloaded. Green means completed; yellow means likely/unclear; red indicates a detected or likely deduction. An asterisk marks details not fully verified. Point totals do not depend on task attribution. The Caspian target is shown as approximate until the live regional counter is independently verified. Negative chapter outcomes and some event triggers remain incompletely validated. The good-ending forecast is guidance, not a guarantee.
 

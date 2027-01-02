@@ -21,9 +21,14 @@ bool enhanced_ok(Memory& m,Addr b){
     return (hits[0]||hits[1])&&(hits[2]||hits[4])&&hits[3]&&hits[6]&&hits[7]&&all_signatures(m,b,level_signatures);
 }
 const Layout* layout_for(Memory& m,Addr b){
+    #ifdef METRO_STANDARD_ONLY
+    // Separate production build: never choose Enhanced addresses in this DLL.
+    return all_signatures(m,b,standard_core_signatures)?&standard:nullptr;
+#else
     const bool e=enhanced_ok(m,b),n=all_signatures(m,b,standard_core_signatures);
     if(e==n)return nullptr; // Neither recognized, or ambiguous.
     return e?&enhanced:&standard;
+#endif
 }
 bool ptr(Addr a){return a>=0x10000&&a<0x800000000000ULL;}
 bool read(Memory& m,Addr a,void* out,std::size_t n){return n==0||(ptr(a)&&n<=0x800000000000ULL-a&&m.read(a,out,n));}

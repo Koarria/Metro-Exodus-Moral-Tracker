@@ -30,6 +30,8 @@ function(renderer_target tgt)
 endfunction()
 add_library(dinput8 SHARED src/proxy.cpp src/proxy.def src/hotkeys_win.cpp ${RENDER_SOURCES})
 renderer_target(dinput8)
+# This development branch produces only the isolated Standard Edition DLL.
+target_compile_definitions(dinput8 PRIVATE METRO_STANDARD_ONLY)
 add_custom_command(TARGET dinput8 POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/MetroExodusMoralTracker.ini" "$<TARGET_FILE_DIR:dinput8>/MetroExodusMoralTracker.ini"
   COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:dinput8>/licenses"
@@ -48,7 +50,7 @@ add_test(NAME frame_ring_tests COMMAND frame_ring_tests)
 add_test(NAME hotkeys_tests COMMAND hotkeys_tests "${CMAKE_CURRENT_SOURCE_DIR}/MetroExodusMoralTracker.ini")
 add_executable(renderer_warp_tests tests/renderer_warp.cpp ${RENDER_SOURCES})
 renderer_target(renderer_warp_tests)
-target_compile_definitions(renderer_warp_tests PRIVATE METRO_RENDERER_TEST)
+target_compile_definitions(renderer_warp_tests PRIVATE METRO_RENDERER_TEST METRO_STANDARD_ONLY)
 add_test(NAME renderer_warp_tests COMMAND renderer_warp_tests)
 set_tests_properties(renderer_warp_tests PROPERTIES TIMEOUT 90 SKIP_RETURN_CODE 77)
 
@@ -63,3 +65,11 @@ target_include_directories(tasks_tests PRIVATE src tests)
 target_compile_features(tasks_tests PRIVATE cxx_std_17)
 target_compile_options(tasks_tests PRIVATE /utf-8 /UNDEBUG)
 add_test(NAME tasks_tests COMMAND tasks_tests)
+
+# Exercise the exact edition-restricted memory reader shipped in Standard DLLs.
+add_executable(tracker_standard_tests tests/tracker.cpp src/tracker_core.cpp)
+target_include_directories(tracker_standard_tests PRIVATE src)
+target_compile_features(tracker_standard_tests PRIVATE cxx_std_17)
+target_compile_definitions(tracker_standard_tests PRIVATE METRO_STANDARD_ONLY)
+target_compile_options(tracker_standard_tests PRIVATE /utf-8 /UNDEBUG)
+add_test(NAME tracker_standard_tests COMMAND tracker_standard_tests)

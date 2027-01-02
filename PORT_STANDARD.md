@@ -1,6 +1,6 @@
-# Standard Edition port — P02 (development)
+# Standard Edition port — P03 (development)
 
-Status: 2027-01-02. Based on the existing M06 Enhanced Edition branch. Not a public release or a claim of live compatibility. One DE/EN Ingame build per language, both editions supported by the same DLL. No change to OBS Edition.
+Status: 2027-01-02. Based on the existing M06 Enhanced Edition branch. Not a public release or a claim of live compatibility. One separate Standard-only Ingame build per language. The public Enhanced DLL and OBS Edition stay untouched.
 
 ## Verified static findings
 
@@ -19,6 +19,12 @@ Status: 2027-01-02. Based on the existing M06 Enhanced Edition branch. Not a pub
 
 ## Verification before public release
 
-Automated tests cover both profiles, signed ledger rollover/rollback, chapter targets, stale/mismatched graph states, malformed data, wrong-edition rejection, and regional task attribution with independently separated synthetic fixtures. Windows CI builds both language variants and runs DX12 WARP HUD tests (including Standard hints and Enhanced regression). Static and synthetic tests cannot replace a live engine check.
+Automated tests cover both profiles, signed ledger rollover/rollback, chapter targets, stale/mismatched graph states, malformed data, wrong-edition rejection, and regional task attribution with independently separated synthetic fixtures. Windows CI builds both Standard-only language variants and runs DX12 WARP HUD tests (including Standard hints, nested/repeated resize and shared renderer regression). Static and synthetic tests cannot replace a live engine check.
 
-Recommended minimal real-game test: one normal-edition DX12 session in any moral chapter, HUD and hints visible, one positive moral event, quickload to restore the previous score. One short Enhanced checkpoint launch is recommended to verify startup regression. Existing saves may be used; no campaign replay, all-task walkthrough or diagnostic dump is required. Only if a problem is found, make a separate targeted diagnostic build.
+Recommended minimal real-game test: repeat the same Taiga intro through the rescue cutscene with the isolated P03 Standard DLL. If it succeeds, verify the HUD is still visible and, if convenient, a nearby moral event. No new Enhanced test is required because its published DLL is unchanged. If P03 crashes, retry that scene once without the mod to distinguish a vanilla crash before making a targeted diagnostic build.
+
+## P03 crash investigation
+
+User report: Taiga loads and the P02 display looks correct; the game crashes during the rescue cutscene following the train crash. The supplied dump matches the Standard executable's PE image size and timestamp. Exception 0xC0000005 at game RVA 0x2A1877 reads address zero: an output pointer for IDXGISwapChain::GetBuffer is null. The caller at RVA 0x2AF74A obtains the backbuffer and subsequently dereferences it; enclosing renderer rebuild RVA 0x2AEE40 calls ResizeBuffers via RVA 0x2AED8A before the GetBuffer loop. The dump does not contain the HRESULT or proof of the cause of the null pointer. Steam overlay is loaded, but no causal attribution follows from that.
+
+P03 adds a guarded hook to the verified original renderer rebuild entry, Standard only. The original game function is called unchanged with the same argument. The outer transition suspends HUD submissions, retires GPU work (bounded wait, no per-frame blocking), and drops the mod's backend before the game rebuilds the buffers; nested DXGI transitions retain the suspension. After the outer transition, a short cooldown prevents early HUD recreation. Failure to install the verified guard leaves rendering disabled; if GPU work cannot retire within five seconds, further HUD drawing is suspended rather than reusing unsafe resources. The hook is not a game-code bugfix or proof that the crash will not recur. No diagnostics/logging in this regular DLL.

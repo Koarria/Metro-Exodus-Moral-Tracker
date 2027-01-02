@@ -38,6 +38,10 @@ static ComPtr<IDXGISwapChain1> chain(IDXGIFactory2* f,ID3D12CommandQueue* q,HWND
     f->CreateSwapChainForHwnd(q,w,&desc,nullptr,nullptr,&sc);return sc;
 }
 static bool present_and_check(IDXGISwapChain1* sc,ID3D12Device* d,ID3D12CommandQueue* q,UINT w,UINT h,unsigned long long previous){
+#ifdef METRO_STANDARD_ONLY
+    // The isolated Standard backend suppresses rendering just after resize.
+    Sleep(400);
+#endif
     for(int i=0;i<5;++i){
         pump();
         if(FAILED(sc->Present(0,0))||!flush(d,q))return false;
@@ -124,6 +128,21 @@ int main(){
     normal.level="m3/08_desert";normal.player=0x100000;normal.records={{1,0},{-1,0}};
     tracker_test_view(tracker::model(normal));renderer_test_hints(true);
     if(!present_and_check(sc2.Get(),d.Get(),q2.Get(),2560,1440,newest.submissions)||!complete(12,1,21.f))return 12;
+#ifdef METRO_STANDARD_ONLY
+    // The Standard engine's outer rebuild can call nested DXGI transitions.
+    // Submit HUD work without a test-side flush, enter an engine-style guard
+    // with no swapchain identity, and exercise an actual nested resize.
+    if(FAILED(sc2->Present(0,0)))return 14;
+    const auto before_rebuild=renderer_test_stats();
+    renderer_transition_begin(nullptr);
+    if(FAILED(sc2->ResizeBuffers(2,1920,1080,DXGI_FORMAT_R8G8B8A8_UNORM,0))){renderer_transition_end();return 15;}
+    if(FAILED(sc2->Present(0,0))||renderer_test_stats().submissions!=before_rebuild.submissions){renderer_transition_end();return 16;}
+    renderer_transition_end();
+    if(FAILED(sc2->Present(0,0))||renderer_test_stats().submissions!=before_rebuild.submissions)return 17;
+    if(!present_and_check(sc2.Get(),d.Get(),q2.Get(),1920,1080,before_rebuild.submissions)||!complete(12,1,16.f))return 18;
+    if(renderer_test_stats().generation<=before_rebuild.generation)return 19;
+    if(FAILED(sc2->ResizeBuffers(2,2560,1440,DXGI_FORMAT_R8G8B8A8_UNORM,0)))return 20;
+#endif
     // Switching back must restore Enhanced hints with the existing layout.
     show_all_tasks("m3/12_valley",true);
     if(!present_and_check(sc2.Get(),d.Get(),q2.Get(),2560,1440,newest.submissions)||!complete(8,11,21.f))return 13;

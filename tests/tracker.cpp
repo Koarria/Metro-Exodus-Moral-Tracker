@@ -68,6 +68,9 @@ int main(){
     assert(std::string(outcome_heading)==METRO_TEXT("KAPITEL · MINDESTENS 2 NÖTIG","CHAPTERS · AT LEAST 2 REQUIRED"));
     assert(std::string(outcome_chapters[0])==METRO_TEXT("Wolga","Volga")&&std::string(outcome_chapters[1])==METRO_TEXT("Kaspische Wüste","Caspian")&&std::string(outcome_chapters[2])==METRO_TEXT("Taiga","Taiga"));
     auto m=fixture();Snapshot s,s2;
+#ifdef METRO_STANDARD_ONLY
+    assert(detect_edition(m,B)==Edition::unknown&&!capture(m,B,s));
+#else
     assert(capture(m,B,s)&&capture(m,B,s2)&&s==s2);
     auto v=model(s);assert(v.state==State::ready&&v.chapter==METRO_TEXT("Die Wolga","The Volga")&&v.score==-95&&v.earned==5&&v.lost==100&&v.threshold==1&&v.impossible);
     assert(v.forecast_valid&&v.companions[0]==Companion::active&&v.forecast==METRO_TEXT("Noch 2 gute Kapitel-Ausgänge nötig","Need 2 more good chapter outcomes"));
@@ -86,14 +89,16 @@ int main(){
     m=fixture();m.put<std::uint8_t>(B+level_signatures[0].rva,0xcc);assert(!capture(m,B,s));
     m=fixture();m.put<std::uint8_t>(B+point_signatures[0].rva,0xcc);m.put<std::uint8_t>(B+point_signatures[1].rva,0xcc);assert(!capture(m,B,s));
     m=fixture();m.put<Addr>(B+0x1696ce0,0);assert(!capture(m,B,s));
+#endif
     m=fixture(Edition::standard);
     assert(detect_edition(m,B)==Edition::standard);
     assert(capture(m,B,s)&&capture(m,B,s2)&&s==s2&&s.edition==Edition::standard);
-    v=model(s);assert(v.state==State::ready&&v.edition==Edition::standard&&v.score_ready&&v.score==-95&&v.earned==5&&v.lost==100);
-    assert(v.threshold==1&&v.forecast_valid&&!v.tasks.valid&&v.impossible);
+    auto standard_view=model(s);
+    auto& nv=standard_view;assert(nv.state==State::ready&&nv.edition==Edition::standard&&nv.score_ready&&nv.score==-95&&nv.earned==5&&nv.lost==100);
+    assert(nv.threshold==1&&nv.forecast_valid&&!nv.tasks.valid&&nv.impossible);
     m.map("m3/08_desert");m.points({1,1,-1});m.achievements({"d1","d2"});
     assert(capture(m,B,s)&&s.achievements_valid&&s.markers[0]==Presence::present&&s.markers[1]==Presence::present);
-    v=model(s);assert(v.score==1&&v.threshold==70&&v.forecast_good);
+    nv=model(s);assert(nv.score==1&&nv.threshold==70&&nv.forecast_good);
     m.points({});assert(capture(m,B,s2)&&!(s2==s)); // checkpoint rollback
     auto boundary=s2;boundary.records.assign(69,{1,0});assert(model(boundary).score==69&&model(boundary).threshold==70);
     boundary.records.push_back({1,0});assert(model(boundary).score==70);
@@ -110,9 +115,11 @@ int main(){
     m.put<std::uint8_t>(B+standard_core_signatures[0].rva,0xcc);
     assert(detect_edition(m,B)==Edition::unknown&&!capture(m,B,s));
     m=fixture(Edition::standard);m.put<std::uint16_t>(P+0x3298+10,99);assert(!capture(m,B,s));
+#ifndef METRO_STANDARD_ONLY
     m=fixture();assert(detect_edition(m,B)==Edition::enhanced);
     for(auto& sig:standard_core_signatures)m.sig(sig);
     assert(detect_edition(m,B)==Edition::unknown&&!capture(m,B,s)); // ambiguous layout
+#endif
     Fake empty;assert(detect_edition(empty,B)==Edition::unknown&&!capture(empty,B,s));
     std::cout<<"M06 memory layout, signed ledger, spoiler-minimized chapter outcomes, rollback and rejection checks passed.\n";
 }

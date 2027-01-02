@@ -177,6 +177,12 @@ struct State {
     bool visible=true,hud_down=false,hints_down=false;
     hud::Hints hints;
     unsigned transitions=0;
+#ifdef METRO_STANDARD_ONLY
+    // Keep out of the game's resource recreation even immediately after the
+    // outer rebuild returns. Do not retry an unsafe old backend.
+    ULONGLONG resume_after=0;
+    bool suspended=false;
+#endif
     std::uint64_t generation=0,frames=0,submissions=0;
 #ifdef METRO_RENDERER_TEST
     bool layout_fits=true;
@@ -195,6 +201,9 @@ void draw_hud(State& s,const Key& k,const tracker::View& view) {
 }
 FrameResult draw(State& s,IDXGISwapChain* sc,UINT flags) {
     if((flags&DXGI_PRESENT_TEST)||(flags&DXGI_PRESENT_DO_NOT_WAIT)||s.transitions)return {};
+#ifdef METRO_STANDARD_ONLY
+    if(s.suspended||GetTickCount64()<s.resume_after)return {};
+#endif
     DXGI_SWAP_CHAIN_DESC desc{};
     if(FAILED(sc->GetDesc(&desc))||!usable_window(desc.OutputWindow))return {};
     DWORD pid=0;GetWindowThreadProcessId(desc.OutputWindow,&pid);
@@ -209,7 +218,7 @@ FrameResult draw(State& s,IDXGISwapChain* sc,UINT flags) {
     auto index=sc3->GetCurrentBackBufferIndex();
     if(desc.BufferCount<2||desc.BufferCount>frame_ring::max_slots||index>=desc.BufferCount)return {};
     ComPtr<ID3D12Resource> back;
-    if(FAILED(sc->GetBuffer(index,IID_PPV_ARGS(&back))))return {};
+    if(FAILED(sc->GetBuffer(index,IID_PPV_ARGS(&back)))||!back)return {};
     auto bd=back->GetDesc();
     if(bd.Width<260||bd.Width>16384||bd.Height<200||bd.Height>16384||bd.SampleDesc.Count!=1||
        !format_name(bd.Format)||bd.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D)return {};
@@ -316,6 +325,17 @@ void renderer_transition_begin(IDXGISwapChain* chain) noexcept {
     try{
         auto& s=state();std::lock_guard<std::mutex> lock(s.mutex);
         ++s.transitions;
+#ifdef METRO_STANDARD_ONLY
+        // Release the single active backend even if a Steam/DXGI wrapper
+        // exposes a different IUnknown identity. Nested resize/fullscreen
+        // calls are covered by the outer engine rebuild guard.
+        (void)chain;
+        if(s.transitions==1){
+            s.backend.invalidated=true;s.selection.invalidate();s.retry.clear();
+            if(s.backend.drain(5000))s.backend.reset();
+            else s.suspended=true;
+        }
+#else
         auto id=identity(chain);
         if(id && s.backend.key.surface.chain==reinterpret_cast<std::uintptr_t>(id.Get())){
             s.backend.invalidated=true;s.selection.invalidate();s.retry.clear();
@@ -325,10 +345,16 @@ void renderer_transition_begin(IDXGISwapChain* chain) noexcept {
                 s.backend.reset();
             }
         }
+#endif
     }catch(...){}
 }
 void renderer_transition_end() noexcept {
-    try{auto& s=state();std::lock_guard<std::mutex> lock(s.mutex);if(s.transitions)--s.transitions;}catch(...){}
+    try{auto& s=state();std::lock_guard<std::mutex> lock(s.mutex);if(s.transitions){
+            --s.transitions;
+#ifdef METRO_STANDARD_ONLY
+            if(!s.transitions)s.resume_after=GetTickCount64()+350;
+#endif
+        }}catch(...){}
 }
 void renderer_attach_queue(IDXGISwapChain* chain,IUnknown* u) noexcept {
     if(!chain)return;
