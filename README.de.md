@@ -1,6 +1,6 @@
-# Metro Exodus Enhanced Edition – Moral Tracker
+# Metro Exodus – Moral Tracker
 
-**Version 1.0.0 Beta.** [Beta herunterladen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1). Ein Ingame-HUD für die getestete Steam Enhanced Edition unter Windows x64 (DirectX 12). Kein Python, Zusatzprogramm, Webserver oder Internet während des Spielens nötig.
+**Version 1.0.0 Beta.** [Beta herunterladen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1). Ein Ingame-HUD für Metro Exodus unter Windows x64 (DirectX 12). Die veröffentlichte Beta unterstützt die Steam Enhanced Edition; dieser Entwicklungszweig ergänzt einen experimentellen Speicherleser für die normale Edition. Kein Python, Zusatzprogramm, Webserver oder Internet während des Spielens nötig.
 
 [English](README.md) · [Testversionen / GitHub Actions](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/actions) · [Veröffentlichungen](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases)
 
@@ -23,10 +23,10 @@ Für OBS ist nur die portable EXE nötig, nicht die Ingame-DLL. Zwei Live-Zähle
 1. Spiel vollständig schließen.
 2. Deutsches (DE) oder englisches (EN) ZIP aus Releases bzw. während der Entwicklung aus den Actions-Testversionen laden und entpacken.
 3. In Steam bei der Enhanced Edition über Verwalten → Lokale Dateien durchsuchen den Spielordner öffnen.
-4. Vorhandene `dinput8.dll` sichern. Keine DLL einer anderen Mod überschreiben. Die Tracker-DLL und INI neben `MetroExodus.exe` kopieren. Beim Update die eigene alte Tracker-DLL ersetzen. Bestehende INI-Einstellungen können bleiben; bei älteren Testversionen `Diagnostics=0` setzen.
+4. Vorhandene `dinput8.dll` sichern. Keine DLL einer anderen Mod überschreiben. Die Tracker-DLL und INI neben `MetroExodus.exe` kopieren. Beim Update die eigene alte Tracker-DLL ersetzen. Bestehende INI-Einstellungen können bleiben.
 5. Spiel starten.
 
-Deinstallation: Spiel schließen, ausschließlich die eigene `dinput8.dll` und `MetroExodusMoralTracker.ini` entfernen, ggf. den zuvor gesicherten Loader wiederherstellen. Optionale Diagnoseprotokolle können gelöscht werden. Spielstände müssen nicht verändert werden.
+Deinstallation: Spiel schließen, ausschließlich die eigene `dinput8.dll` und `MetroExodusMoralTracker.ini` entfernen, ggf. den zuvor gesicherten Loader wiederherstellen. Spielstände müssen nicht verändert werden.
 
 ## Bedienung
 
@@ -40,14 +40,11 @@ Die `MetroExodusMoralTracker.ini` erlaubt unter `[Hotkeys]` zwei verschiedene Ta
 
 ## Kompatibilität und Einschränkungen
 
-Unterstützt wird ausschließlich die geprüfte Steam Enhanced Edition mit SHA-256 der `MetroExodus.exe`:
-`4cd2d25479ff0b574e89bcb0351f73028bf3a232762423a5a24a5b206170f572`.
+**Entwicklungsstand P01 – keine öffentliche Veröffentlichung.** Die bisherige Logik der Enhanced Edition bleibt erhalten. Für die normale Edition ist ein separates Speicherprofil implementiert. Zunächst werden nur Kapitelname und die vollständige vorzeichenbehaftete Punktsumme angezeigt; Kapitelziele, Hinweise und Enden-Prognose bleiben bis zur Prüfung der wirksamen Patch-Skripte und zum Spieltest deaktiviert. In der normalen Edition DirectX 12 auswählen. DirectX 11, andere Shop-Versionen und DLCs sind nicht geprüft. Die OBS Edition bleibt unverändert.
 
-Andere EXE-Versionen, die Original-Ausgabe und DLCs werden nicht unterstützt. Bei unbekannter EXE werden keine Moralwerte ausgewertet. Andere injizierte DLLs und Grafikkonfigurationen sind nicht garantiert kompatibel. Spieltests bisher unter Windows 11. Der automatische DX12-Test bei 1440p mit allen Taiga-Aufgaben ist in beiden Sprachvarianten bestanden; ein tatsächlicher 1440p-Spieltest steht noch aus. Die Beta-ZIPs sind die unveränderten M06-Testpakete einschließlich ihrer ursprünglichen Kandidaten-Dokumentation.
+Der Zweig erkennt das Speicherprofil anhand spezifischer Codeprüfungen statt eines festen SHA-256-Hashes der EXE. Updates können kompatibel bleiben, wenn die geprüften Adressen und Strukturen unverändert sind. Unbekannte oder mehrdeutige Profile werden abgelehnt. Die reguläre Mod enthält keine Laufzeit-Diagnoseprotokollierung. Siehe [Portierungsstand](PORT_STANDARD.md).
 
 Der Punktestand wird aus dem Spiel ausgelesen; Punkte und Spielstände werden nicht verändert. Aufgabenmarkierungen können vereinzelt fehlen, uneindeutig sein oder beim Entladen von Skripten bzw. Neuladen verloren gehen. Grün: erledigt. Gelb: vermutlich/unklar. Rot: erkannter oder vermuteter Abzug. Stern: Details noch nicht vollständig bestätigt. Die Punktesumme ist unabhängig von der Aufgabenzuordnung. Das Ziel der Kaspischen Wüste ist als ungefähr gekennzeichnet, bis der Live-Zähler unabhängig bestätigt ist. Negative Kapitelausgänge und einzelne Auslöser sind noch nicht vollständig praktisch bestätigt. Die Enden-Prognose ist keine Garantie.
-
-Die optionale lokale Diagnose ist mit `Diagnostics=0` standardmäßig deaktiviert. Keine Daten werden hochgeladen.
 
 ## Quellcode
 

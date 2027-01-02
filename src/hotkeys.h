@@ -22,11 +22,7 @@ inline constexpr char defaultIni[]=
     "\n"
     "[HUD]\n"
     "Position=TopLeft\n"
-    "ScalePercent=100\n"
-    "\n"
-    "[Development]\n"
-    "; Diagnostics=1: optional local diagnostic log / lokale Diagnose.\n"
-    "Diagnostics=0\n";
+    "ScalePercent=100\n";
 inline std::string_view trim(std::string_view s){
     constexpr auto whitespace=" \t\r\n";
     auto first=s.find_first_not_of(whitespace);

@@ -15,6 +15,7 @@ struct Memory {
 };
 struct Signature {Addr rva; const char* hex;};
 extern const Signature point_signatures[8],level_signatures[2],achievement_signatures[7];
+extern const Signature standard_core_signatures[10],standard_achievement_signatures[7];
 bool verify(Memory&,Addr,const Signature&);
 struct Record {
     std::int32_t points; std::uint32_t handle;
@@ -23,7 +24,10 @@ struct Record {
 enum class Presence {unknown,absent,present};
 enum class Companion {unknown,pending,active,positive,missing,conflict};
 enum class State {waiting,incompatible,other_map,ready};
+enum class Edition {unknown,enhanced,standard};
+Edition detect_edition(Memory&,Addr);
 struct Snapshot {
+    Edition edition=Edition::enhanced;
     Addr player=0,point_ptr=0,achievement_ptr=0;
     std::string level;
     std::vector<Record> records;
@@ -50,6 +54,7 @@ struct TaskResult {
     int unattributed_loss=0;
 };
 struct View {
+    Edition edition=Edition::enhanced;
     State state=State::waiting;
     std::string chapter,goal,forecast,level;
     Addr player=0;

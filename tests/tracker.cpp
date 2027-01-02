@@ -7,6 +7,7 @@ using namespace tracker;
 constexpr Addr B=0x140000000,R=0x20000000,M=0x21000000,P=0x22000000,LIST=0x23000000,BANK=0x25000000;
 constexpr Addr AR=0x26000000,AM=0x27000000,AL=0x28000000,V=B+0x1050000,G=B+0x2000;
 struct Fake:Memory{
+    Edition edition=Edition::enhanced;
     std::map<Addr,std::uint8_t> bytes;
     bool read(Addr a,void* out,std::size_t n) override{
         auto* d=static_cast<std::uint8_t*>(out);
@@ -27,7 +28,7 @@ struct Fake:Memory{
         put(a,p);put(a+8,cap);put(a+10,n);
     }
     void str(std::uint32_t h,const std::string& s){
-        put(B+0x1696410+(h>>24)*8,BANK);
+        put(B+(edition==Edition::standard?0x175f140:0x1696410)+(h>>24)*8,BANK);
         auto a=BANK+(h&0xffffff);
         put<std::uint32_t>(a+8,1);put<std::uint32_t>(a+12,0);
         put<std::uint16_t>(a+16,std::uint16_t(s.size()));
@@ -36,7 +37,7 @@ struct Fake:Memory{
     }
     void map(const std::string& s){str(0x02000400,s);put<std::uint32_t>(R+0xf8,0x02000400);}
     void points(std::initializer_list<int> values){
-        vec(P+0x3668,LIST,std::uint16_t(values.size()));
+        vec(P+(edition==Edition::standard?0x3298:0x3668),LIST,std::uint16_t(values.size()));
         Addr a=LIST;for(auto v:values){put<std::int32_t>(a,v);put<std::uint32_t>(a+4,0);a+=8;}
     }
     void achievements(std::initializer_list<std::string> values){
@@ -45,15 +46,21 @@ struct Fake:Memory{
         for(auto& v:values){str(h,v);put(a,h);put<std::int32_t>(a+4,0);put<std::int32_t>(a+8,1);h+=0x100;a+=12;}
     }
 };
-Fake fixture(){
-    Fake m;
+Fake fixture(Edition e=Edition::enhanced){
+    Fake m;m.edition=e;
+    const bool n=e==Edition::standard;
+    if(n){
+        for(auto& sig:standard_core_signatures)m.sig(sig);
+        for(auto& sig:standard_achievement_signatures)m.sig(sig);
+    }else{
     for(auto& s:point_signatures)m.sig(s);
     for(auto& s:level_signatures)m.sig(s);
     for(auto& s:achievement_signatures)m.sig(s);
-    m.put(B+0x1696ce0,R);m.put(R+0x28,M);m.put(M,V);m.put(V+0x860,G);m.put(M+0x18,P);m.put(P,V+0x2000);
+    }
+    m.put(B+(n?0x175fa28:0x1696ce0),R);m.put(R+0x28,M);m.put(M,V);m.put(V+(n?0x848:0x860),G);m.put(M+0x18,P);m.put(P,V+0x2000);
     std::uint8_t code[24];std::memset(code,0x90,sizeof code);
     code[0]=0x48;code[1]=0x8b;code[2]=0x41;code[3]=0x18;code[4]=0xc3;m.write(G,code,sizeof code);
-    m.put(B+0x1696cd0,AR);m.put(AR+0x28,AM);
+    m.put(B+(n?0x175f9d0:0x1696cd0),AR);m.put(AR+0x28,AM);
     m.map("m3\\06_bridge");m.points({5,-50,-50});m.achievements({});
     return m;
 }
@@ -79,5 +86,24 @@ int main(){
     m=fixture();m.put<std::uint8_t>(B+level_signatures[0].rva,0xcc);assert(!capture(m,B,s));
     m=fixture();m.put<std::uint8_t>(B+point_signatures[0].rva,0xcc);m.put<std::uint8_t>(B+point_signatures[1].rva,0xcc);assert(!capture(m,B,s));
     m=fixture();m.put<Addr>(B+0x1696ce0,0);assert(!capture(m,B,s));
+    m=fixture(Edition::standard);
+    assert(detect_edition(m,B)==Edition::standard);
+    assert(capture(m,B,s)&&capture(m,B,s2)&&s==s2&&s.edition==Edition::standard);
+    v=model(s);assert(v.state==State::ready&&v.edition==Edition::standard&&v.score_ready&&v.score==-95&&v.earned==5&&v.lost==100);
+    assert(v.threshold==0&&!v.forecast_valid&&!v.tasks.valid&&!v.impossible);
+    m.map("m3/08_desert");m.points({10,-5,20});m.achievements({"d1","d2"});
+    assert(capture(m,B,s)&&s.achievements_valid&&s.markers[0]==Presence::present&&s.markers[1]==Presence::present);
+    v=model(s);assert(v.score==25&&v.threshold==0&&!v.forecast_valid);
+    m.points({});assert(capture(m,B,s2)&&!(s2==s)); // checkpoint rollback
+    assert(model(s2).score==0);
+    m.put<std::uint8_t>(B+standard_achievement_signatures[0].rva,0xcc);
+    assert(capture(m,B,s)&&!s.achievements_valid&&model(s).score_ready);
+    m.put<std::uint8_t>(B+standard_core_signatures[0].rva,0xcc);
+    assert(detect_edition(m,B)==Edition::unknown&&!capture(m,B,s));
+    m=fixture(Edition::standard);m.put<std::uint16_t>(P+0x3298+10,99);assert(!capture(m,B,s));
+    m=fixture();assert(detect_edition(m,B)==Edition::enhanced);
+    for(auto& sig:standard_core_signatures)m.sig(sig);
+    assert(detect_edition(m,B)==Edition::unknown&&!capture(m,B,s)); // ambiguous layout
+    Fake empty;assert(detect_edition(empty,B)==Edition::unknown&&!capture(empty,B,s));
     std::cout<<"M06 memory layout, signed ledger, spoiler-minimized chapter outcomes, rollback and rejection checks passed.\n";
 }

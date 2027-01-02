@@ -130,6 +130,9 @@ int main(){
     r=reader.update(d.m,B,d.s,700);assert(r.valid&&r.counter_verified&&r.marks.at("saul").mark==Mark::done);
     assert(r.marks.at("slave_death").points==std::vector<int>{-5}&&r.marks.at("canyon_failure").mark==Mark::failed);
     assert(r.unattributed_loss==0&&!r.marks.count("slave_help"));
+    // The Standard profile must never read Enhanced graph addresses.
+    auto normal=d.s;normal.edition=Edition::standard;
+    TaskReader standard_reader;assert(!standard_reader.update(d.m,B,normal,800).valid);
     // Same +5, changed task identity. No stale state or denomination guessing.
     d.m.put<std::uint8_t>(d.saul_signal+0x30,1);d.m.put<std::uint32_t>(d.saul_locker+0x34,2);
     d.m.put<std::uint8_t>(d.help_signal+0x30,0);d.m.put<std::uint32_t>(d.help_locker+0x34,3);

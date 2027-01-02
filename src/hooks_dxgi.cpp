@@ -1,6 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
 #include "renderer_dx12.h"
-#include "diagnostics.h"
 #include <MinHook.h>
 #include <wrl/client.h>
 #include <array>
@@ -18,7 +17,7 @@ template<class Fn,std::size_t N=8> struct Hooks {
     std::array<void*,N> targets{};
     std::array<std::atomic<Fn>,N> original{};
     std::mutex lock;
-    bool add(void* target,const std::array<Fn,N>& detours,const char* name) noexcept {
+    bool add(void* target,const std::array<Fn,N>& detours,const char* /*name*/) noexcept {
         if(!target)return false;
         try{
             std::lock_guard<std::mutex> g(lock);
@@ -28,16 +27,15 @@ template<class Fn,std::size_t N=8> struct Hooks {
                 void* trampoline=nullptr;
                 auto status=MH_CreateHook(target,reinterpret_cast<void*>(detours[i]),&trampoline);
                 if(status!=MH_OK){
-                    diagnostic("Hook %s nicht installiert: MinHook %d.",name,int(status));return false;
+                    return false;
                 }
                 original[i].store(reinterpret_cast<Fn>(trampoline),std::memory_order_release);
                 status=MH_EnableHook(target);
-                if(status==MH_OK){targets[i]=target;diagnostic("Hook %s installiert (Slot %u).",name,unsigned(i));return true;}
+                if(status==MH_OK){targets[i]=target;return true;}
                 MH_RemoveHook(target);
                 original[i].store(nullptr,std::memory_order_release);
-                diagnostic("Hook %s konnte nicht aktiviert werden: %d.",name,int(status));return false;
+                return false;
             }
-            diagnostic("Hook %s: Kapazitaet erreicht; neuer Einstieg bleibt unveraendert.",name);
         }catch(...){}
         return false;
     }
@@ -180,14 +178,14 @@ bool start_dxgi_hooks() noexcept{
     try{
         auto mh=MH_Initialize();
         if(mh!=MH_OK&&mh!=MH_ERROR_ALREADY_INITIALIZED){
-            diagnostic("MinHook konnte nicht initialisiert werden: %d.",int(mh));return false;
+            return false;
         }
         // DXGI exports and the live factory methods are intercepted BEFORE
         // forwarding the first DirectInput create when the game calls early.
         // If a factory existed already, the probe's identical method code also
         // covers subsequent swapchain creation on that implementation.
         HMODULE dxgi=LoadLibraryExW(L"dxgi.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if(!dxgi){diagnostic("System-DXGI nicht geladen.");return false;}
+        if(!dxgi){return false;}
         auto& t=tables();
         bool a=t.factory.add(reinterpret_cast<void*>(GetProcAddress(dxgi,"CreateDXGIFactory")),
                              {&factory_hook<0>,&factory_hook<1>,&factory_hook<2>,&factory_hook<3>,&factory_hook<4>,&factory_hook<5>,&factory_hook<6>,&factory_hook<7>},"CreateDXGIFactory");
@@ -199,7 +197,6 @@ bool start_dxgi_hooks() noexcept{
         auto create=reinterpret_cast<FactoryFn>(GetProcAddress(dxgi,"CreateDXGIFactory1"));
         bool probe=create&&SUCCEEDED(create(IID_PPV_ARGS(&f)));
         if(probe)hook_factory(f.Get());
-        diagnostic("DXGI Factory-Hooks bereit: %d / %d / %d, Testfactory=%d.",int(a),int(b),int(c),int(probe));
         return a||b||c||probe;
     }catch(...){return false;}
 }
@@ -223,7 +220,6 @@ void probe_dx12_hooks() noexcept{
                      SUCCEEDED(d->CreateCommandQueue(&qd,IID_PPV_ARGS(&q)))&&
                      SUCCEEDED(f->CreateSwapChainForHwnd(q.Get(),w,&sd,nullptr,nullptr,&sc));
         if(success)hook_chain(sc.Get());
-        diagnostic("DX12 Testswapchain: %s. Echte Swapchain wird separat erkannt.",success?"OK":"nicht verfuegbar");
         sc.Reset();q.Reset();d.Reset();f.Reset();
     }catch(...){}
     if(w)DestroyWindow(w);

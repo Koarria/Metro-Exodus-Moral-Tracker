@@ -16,7 +16,7 @@ include(FetchContent)
 FetchContent_Declare(minhook GIT_REPOSITORY https://github.com/TsudaKageyu/minhook.git GIT_TAG v1.3.4 GIT_SHALLOW TRUE)
 FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.91.9b GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(minhook imgui)
-set(RENDER_SOURCES src/renderer_dx12.cpp src/hooks_dxgi.cpp src/diagnostics.cpp src/tracker_core.cpp src/tracker_win.cpp src/hud_m04.cpp src/task_graph.cpp src/tasks.cpp src/hud_fonts.cpp
+set(RENDER_SOURCES src/renderer_dx12.cpp src/hooks_dxgi.cpp src/tracker_core.cpp src/tracker_win.cpp src/hud_m04.cpp src/task_graph.cpp src/tasks.cpp src/hud_fonts.cpp
   ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp
   ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
   ${imgui_SOURCE_DIR}/backends/imgui_impl_dx12.cpp
@@ -26,7 +26,7 @@ function(renderer_target tgt)
   target_compile_features(${tgt} PRIVATE cxx_std_17)
   target_compile_definitions(${tgt} PRIVATE NOMINMAX)
   target_compile_options(${tgt} PRIVATE /W4 /EHsc /utf-8)
-  target_link_libraries(${tgt} PRIVATE minhook d3d12 dxgi d3dcompiler user32 gdi32 dwmapi bcrypt)
+  target_link_libraries(${tgt} PRIVATE minhook d3d12 dxgi d3dcompiler user32 gdi32 dwmapi)
 endfunction()
 add_library(dinput8 SHARED src/proxy.cpp src/proxy.def src/hotkeys_win.cpp ${RENDER_SOURCES})
 renderer_target(dinput8)

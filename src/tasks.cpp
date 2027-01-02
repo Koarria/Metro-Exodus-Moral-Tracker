@@ -176,6 +176,7 @@ TaskReader::~TaskReader()=default;
 void TaskReader::reset(){*p=Impl{};}
 TaskResult TaskReader::update(Memory& m,Addr b,const Snapshot& s,std::uint64_t now){
     using namespace graph;
+    if(s.edition!=Edition::enhanced){reset();return {};}
     TaskResult empty;empty.unattributed_loss=loss(s);
     auto key=normalize_level(s.level);
     if(key!=p->key||p->player!=s.player){reset();p->key=key;p->player=s.player;}

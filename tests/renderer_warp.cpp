@@ -120,6 +120,14 @@ int main(){
     if(!sc2||!present_and_check(sc2.Get(),d.Get(),q2.Get(),2560,1440,changed.submissions)||!complete(8,11,21.f))return 7;
     const auto newest=renderer_test_stats();
     if(newest.generation<=changed.generation)return 8;
+    tracker::Snapshot normal;normal.edition=tracker::Edition::standard;
+    normal.level="m3/08_desert";normal.player=0x100000;normal.records={{20,0},{-5,0}};
+    tracker_test_view(tracker::model(normal));renderer_test_hints(true);
+    if(!present_and_check(sc2.Get(),d.Get(),q2.Get(),2560,1440,newest.submissions)||!complete(0,0,0))return 12;
+    // Switching back must restore Enhanced hints with the existing layout.
+    show_all_tasks("m3/12_valley",true);
+    if(!present_and_check(sc2.Get(),d.Get(),q2.Get(),2560,1440,newest.submissions)||!complete(8,11,21.f))return 13;
+
     sc2.Reset();DestroyWindow(w2);
     std::printf("DX12 real WARP rendering: %llu submissions, %llu backend generations.\n",newest.submissions,newest.generation);
     return 0;

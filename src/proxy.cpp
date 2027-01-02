@@ -5,7 +5,6 @@
 #include <mutex>
 #include <atomic>
 #include "renderer_dx12.h"
-#include "diagnostics.h"
 #include "hotkeys_win.h"
 #include "tracker_win.h"
 
@@ -28,14 +27,12 @@ void initialize_overlay(){
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
              reinterpret_cast<LPCWSTR>(&initialize_overlay),&pinned))return;
     const auto settings=load_settings(self);
-    diagnostic_init(self);
-    diagnostic("Metro Exodus DX12 M06 gestartet.");
     renderer_configure(settings);
     tracker_start();
     if(start_dxgi_hooks()){
         HANDLE t=CreateThread(nullptr,0,probe_thread,nullptr,0,nullptr);
         if(t)CloseHandle(t);
-    }else diagnostic("DXGI Hook-Initialisierung fehlgeschlagen.");
+    }
 }
 void initialize_overlay_once(){
     bool expected=false;

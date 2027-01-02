@@ -1,6 +1,6 @@
-# Metro Exodus Enhanced Edition – Moral Tracker
+# Metro Exodus – Moral Tracker
 
-A **read-only in-game moral tracker** for the Windows x64 Steam Enhanced Edition of Metro Exodus (DirectX 12). No Python, external program, web server or internet connection is required to use it.
+A **read-only in-game moral tracker** for Metro Exodus on Windows x64 (DirectX 12). The published beta supports Steam Enhanced Edition; this development branch adds an experimental Standard Edition reader. No Python, external program, web server or internet connection is required to use it.
 
 **Version 1.0.0 Beta.** German and English builds share the same logic. [Download the beta release](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1).
 
@@ -25,10 +25,10 @@ The OBS version requires only its portable EXE, not the in-game DLL. It provides
 1. Close the game.
 2. Download the **English** (EN) or **German** (DE) ZIP from the release (or the matching test artifact in Actions during development). Extract it.
 3. Find the Enhanced Edition installation directory using Steam's **Manage → Browse local files**.
-4. Back up any existing `dinput8.dll`. Do not overwrite another mod's loader. Copy the tracker DLL and INI next to `MetroExodus.exe`. To upgrade this tracker, replace its DLL; you may keep your INI preferences. Set `Diagnostics=0` in older INIs to disable test logs.
+4. Back up any existing `dinput8.dll`. Do not overwrite another mod's loader. Copy the tracker DLL and INI next to `MetroExodus.exe`. To upgrade this tracker, replace its DLL; you may keep your INI preferences.
 5. Start the game.
 
-Uninstall: close the game and remove only this mod's `dinput8.dll` and `MetroExodusMoralTracker.ini`; restore a backed-up loader if applicable. Optional diagnostic logs can also be deleted. No game save changes are required.
+Uninstall: close the game and remove only this mod's `dinput8.dll` and `MetroExodusMoralTracker.ini`; restore a backed-up loader if applicable. No game save changes are required.
 
 ## Controls
 
@@ -42,15 +42,13 @@ Edit `MetroExodusMoralTracker.ini` while the game is closed:
 
 - `[Hotkeys]` → `ToggleHUD`, `ToggleHints`: F1–F24 (except F9), letter/number or supported named keys such as PageUp; two distinct keys.
 - `[HUD]` → `Position=TopLeft` or `TopRight`; `ScalePercent=100` (80–150).
-- `[Development]` → `Diagnostics=0` (default); set to 1 only when troubleshooting. Local logs are not uploaded.
 - Restart the game to apply changes. Hints reset to hidden on recognized chapter/player/loading transitions.
 
 ## Compatibility and limitations
 
-Only the tested Steam Enhanced Edition executable is supported. SHA-256 of `MetroExodus.exe`:
-`4cd2d25479ff0b574e89bcb0351f73028bf3a232762423a5a24a5b206170f572`.
+**Development branch P01 — not a public release.** The Enhanced Edition's existing logic is retained. The Standard Edition reader uses a separate verified memory layout and currently exposes only the raw signed ledger and chapter name; thresholds, hints and ending forecasts are intentionally disabled pending verification of patched game scripts and live testing. Select DirectX 12 in the Standard Edition. DirectX 11, other storefront builds and DLC are not validated. The OBS Edition is unchanged.
 
-The original edition, other executable builds and DLC are not supported. The mod refuses to interpret an unrecognized executable. Compatibility with other injected DLLs or graphics systems is not guaranteed. Live testing has been on Windows 11 / Steam Enhanced Edition.
+This branch selects a layout using specific machine-code checks instead of a whole-file SHA-256 lock. An update can remain compatible if the verified addresses and layouts are unchanged. Unrecognized or ambiguous layouts are rejected. There is no runtime diagnostic logger; a future troubleshooting build would be separate. See [port status](PORT_STANDARD.md).
 
 The tracker reads the game's signed moral ledger; it does not change points or save files. Task marks are inferred from known script states and points, and may be missing, ambiguous or lost when scripts are unloaded or a checkpoint is reloaded. Green means completed; yellow means likely/unclear; red indicates a detected or likely deduction. An asterisk marks details not fully verified. Point totals do not depend on task attribution. The Caspian target is shown as approximate until the live regional counter is independently verified. Negative chapter outcomes and some event triggers remain incompletely validated. The good-ending forecast is guidance, not a guarantee.
 

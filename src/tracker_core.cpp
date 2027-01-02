@@ -6,27 +6,45 @@
 namespace tracker {
 #include "tracker_signatures.inc"
 namespace {
-constexpr Addr root_rva=0x1696ce0,pool_rva=0x1696410,ach_rva=0x1696cd0;
+struct Layout {
+    Edition edition;
+    Addr root,pool,ach,points,player_slot,code_end,rdata_begin,rdata_end;
+};
+constexpr Layout enhanced{Edition::enhanced,0x1696ce0,0x1696410,0x1696cd0,0x3668,0x860,0x104547c,0x1046000,0x1598d78};
+constexpr Layout standard{Edition::standard,0x175fa28,0x175f140,0x175f9d0,0x3298,0x848,0x103427c,0x1035000,0x1608352};
+template<std::size_t N> bool all_signatures(Memory& m,Addr b,const Signature (&sigs)[N]){
+    for(auto& sig:sigs)if(!verify(m,b,sig))return false;
+    return true;
+}
+bool enhanced_ok(Memory& m,Addr b){
+    bool hits[8]{};for(unsigned i=0;i<8;++i)hits[i]=verify(m,b,point_signatures[i]);
+    return (hits[0]||hits[1])&&(hits[2]||hits[4])&&hits[3]&&hits[6]&&hits[7]&&all_signatures(m,b,level_signatures);
+}
+const Layout* layout_for(Memory& m,Addr b){
+    const bool e=enhanced_ok(m,b),n=all_signatures(m,b,standard_core_signatures);
+    if(e==n)return nullptr; // Neither recognized, or ambiguous.
+    return e?&enhanced:&standard;
+}
 bool ptr(Addr a){return a>=0x10000&&a<0x800000000000ULL;}
 bool read(Memory& m,Addr a,void* out,std::size_t n){return n==0||(ptr(a)&&n<=0x800000000000ULL-a&&m.read(a,out,n));}
 template<class T> T get(Memory& m,Addr a){T v{};return read(m,a,&v,sizeof v)?v:T{};}
 template<class T> T at(const std::uint8_t* p){T v{};std::memcpy(&v,p,sizeof v);return v;}
-bool rdata(Addr a,Addr b){return a>=b+0x1046000&&a<b+0x1598d78;}
-Addr player(Memory& m,Addr b) {
-    auto root=get<Addr>(m,b+root_rva);
+bool rdata(Addr a,Addr b,const Layout& l){return a>=b+l.rdata_begin&&a<b+l.rdata_end;}
+Addr player(Memory& m,Addr b,const Layout& l) {
+    auto root=get<Addr>(m,b+l.root);
     if(!ptr(root))return 0;
     auto rcx=get<Addr>(m,root+0x28);
     if(!ptr(rcx))return 0;
     auto vt=get<Addr>(m,rcx);
-    if(!rdata(vt,b))return 0;
-    auto pc=get<Addr>(m,vt+0x860);
+    if(!rdata(vt,b,l))return 0;
+    auto pc=get<Addr>(m,vt+l.player_slot);
     Addr rax=0;std::array<Addr,16> seen{};
     for(unsigned i=0;i<seen.size();++i){
-        if(pc<b+0x1000||pc>=b+0x104547c||std::find(seen.begin(),seen.begin()+i,pc)!=seen.begin()+i)return 0;
+        if(pc<b+0x1000||pc>=b+l.code_end||std::find(seen.begin(),seen.begin()+i,pc)!=seen.begin()+i)return 0;
         seen[i]=pc;std::uint8_t x[16]{};
-        auto n=std::min<Addr>(sizeof x,b+0x104547c-pc);
+        auto n=std::min<Addr>(sizeof x,b+l.code_end-pc);
         if(!read(m,pc,x,std::size_t(n)))return 0;
-        if(x[0]==0xc3)return ptr(rax)&&rdata(get<Addr>(m,rax),b)?rax:0;
+        if(x[0]==0xc3)return ptr(rax)&&rdata(get<Addr>(m,rax),b,l)?rax:0;
         if(x[0]==0xe9&&n>=5){pc+=5+std::int64_t(at<std::int32_t>(x+1));continue;}
         if(x[0]==0xeb&&n>=2){pc+=2+std::int64_t(at<std::int8_t>(x+1));continue;}
         unsigned len=0;
@@ -52,10 +70,10 @@ Addr player(Memory& m,Addr b) {
     }
     return 0;
 }
-std::optional<std::string> string_at(Memory& m,Addr b,std::uint32_t h){
+std::optional<std::string> string_at(Memory& m,Addr b,std::uint32_t h,const Layout& l){
     if(!h)return std::string{};
     auto bank=h>>24,off=h&0xffffff;
-    auto slot=b+pool_rva+bank*8;
+    auto slot=b+l.pool+bank*8;
     auto addr=get<Addr>(m,slot);
     if(!ptr(addr)||off>0xffffff-0x14)return {};
     auto a=addr+off;std::uint8_t header[12]{},confirm[8]{};
@@ -70,11 +88,11 @@ std::optional<std::string> string_at(Memory& m,Addr b,std::uint32_t h){
     for(unsigned char c:s)if(c<32||c>126)return {};
     return s;
 }
-std::optional<std::string> level(Memory& m,Addr b){
-    auto r=get<Addr>(m,b+root_rva);if(!ptr(r))return {};
+std::optional<std::string> level(Memory& m,Addr b,const Layout& l){
+    auto r=get<Addr>(m,b+l.root);if(!ptr(r))return {};
     auto h=get<std::uint32_t>(m,r+0xf8);if(!h)return {};
-    auto s=string_at(m,b,h);
-    if(!s||s->empty()||s->size()>1024||get<Addr>(m,b+root_rva)!=r||get<std::uint32_t>(m,r+0xf8)!=h)return {};
+    auto s=string_at(m,b,h,l);
+    if(!s||s->empty()||s->size()>1024||get<Addr>(m,b+l.root)!=r||get<std::uint32_t>(m,r+0xf8)!=h)return {};
     return s;
 }
 bool vector_read(Memory& m,Addr a,unsigned stride,Addr& p,std::vector<std::uint8_t>& raw){
@@ -87,29 +105,30 @@ bool vector_read(Memory& m,Addr a,unsigned stride,Addr& p,std::vector<std::uint8
     return read(m,p,raw.data(),raw.size())&&read(m,a,h2,12)&&!std::memcmp(h,h2,12)&&
            read(m,p,again.data(),again.size())&&again==raw;
 }
-void achievements(Memory& m,Addr b,Snapshot& s){
-    for(auto& sig:achievement_signatures)if(!verify(m,b,sig))return;
-    auto root=get<Addr>(m,b+ach_rva);if(!ptr(root))return;
+void achievements(Memory& m,Addr b,Snapshot& s,const Layout& l){
+    if(l.edition==Edition::enhanced?!all_signatures(m,b,achievement_signatures):!all_signatures(m,b,standard_achievement_signatures))return;
+    auto root=get<Addr>(m,b+l.ach);if(!ptr(root))return;
     auto mgr=get<Addr>(m,root+0x28);if(!ptr(mgr))return;
     auto address=mgr+0x38;
     if(!vector_read(m,address,12,s.achievement_ptr,s.achievement_raw))return;
     const char* names[]={"d1","d2","a3","all_good","all_bad","full_band"};
     bool missing=false;std::array<Presence,6> markers{};
     for(std::size_t i=0;i<s.achievement_raw.size();i+=12){
-        auto name=string_at(m,b,at<std::uint32_t>(s.achievement_raw.data()+i));
+        auto name=string_at(m,b,at<std::uint32_t>(s.achievement_raw.data()+i),l);
         if(!name||name->empty()){missing=true;continue;}
         for(unsigned j=0;j<6;++j)if(*name==names[j])markers[j]=Presence::present;
     }
     Addr p2=0;std::vector<std::uint8_t> raw2;
     if(!vector_read(m,address,12,p2,raw2)||p2!=s.achievement_ptr||raw2!=s.achievement_raw||
-       get<Addr>(m,b+ach_rva)!=root||get<Addr>(m,root+0x28)!=mgr)return;
+       get<Addr>(m,b+l.ach)!=root||get<Addr>(m,root+0x28)!=mgr)return;
     for(auto& v:markers)if(v!=Presence::present&&!missing)v=Presence::absent;
     s.markers=markers;s.achievements_valid=true;
 }
 constexpr const char* keys[]={"m3/01_dead_moscow","m3/05_winter","m3/06_bridge","m3/06_spring","m3/07_yamantau","m3/08_desert","m3/08_summer","m3/12_valley","m3/12_autumn","m3/13_deadcity","m3/14_outro"};
 constexpr const char* names[]={METRO_TEXT("Moskau","Moscow"),METRO_TEXT("Winter","Winter"),METRO_TEXT("Die Wolga","The Volga"),METRO_TEXT("Frühling","Spring"),METRO_TEXT("Yamantau","Yamantau"),METRO_TEXT("Die Kaspische Wüste","The Caspian"),METRO_TEXT("Sommer","Summer"),METRO_TEXT("Die Taiga","The Taiga"),METRO_TEXT("Herbst","Autumn"),METRO_TEXT("Die tote Stadt","The Dead City"),METRO_TEXT("Finale","Finale")};
 }
-std::optional<std::string> task_string(Memory& m,Addr b,std::uint32_t h){return string_at(m,b,h);}
+std::optional<std::string> task_string(Memory& m,Addr b,std::uint32_t h){return string_at(m,b,h,enhanced);}
+Edition detect_edition(Memory& m,Addr b){auto l=layout_for(m,b);return l?l->edition:Edition::unknown;}
 bool verify(Memory& m,Addr b,const Signature& sig){
     auto digit=[](char c){return c<='9'?c-'0':c-'a'+10;};
     std::uint8_t bytes[64]{};auto n=std::strlen(sig.hex)/2;
@@ -118,32 +137,40 @@ bool verify(Memory& m,Addr b,const Signature& sig){
     return true;
 }
 bool Snapshot::operator==(const Snapshot& r) const{
-    return player==r.player&&point_ptr==r.point_ptr&&level==r.level&&records==r.records&&
+    return edition==r.edition&&player==r.player&&point_ptr==r.point_ptr&&level==r.level&&records==r.records&&
         achievement_ptr==r.achievement_ptr&&achievement_raw==r.achievement_raw&&markers==r.markers&&achievements_valid==r.achievements_valid;
 }
 bool capture(Memory& m,Addr b,Snapshot& result){
-    bool hits[8]{};for(unsigned i=0;i<8;++i)hits[i]=verify(m,b,point_signatures[i]);
-    if(!(hits[0]||hits[1])||!(hits[2]||hits[4])||!hits[3]||!hits[6]||!hits[7])return false;
-    for(auto& sig:level_signatures)if(!verify(m,b,sig))return false;
-    auto map=level(m,b);if(!map)return false;
-    Snapshot s;s.level=*map;s.player=player(m,b);if(!s.player)return false;
+    const auto* profile=layout_for(m,b);if(!profile)return false;
+    const auto& l=*profile;
+    auto map=level(m,b,l);if(!map)return false;
+    Snapshot s;s.edition=l.edition;s.level=*map;s.player=player(m,b,l);if(!s.player)return false;
     std::vector<std::uint8_t> raw;
-    if(!vector_read(m,s.player+0x3668,8,s.point_ptr,raw))return false;
+    if(!vector_read(m,s.player+l.points,8,s.point_ptr,raw))return false;
     for(std::size_t i=0;i<raw.size();i+=8){
         auto value=at<std::int32_t>(raw.data()+i);
         if(value<-100000||value>100000)return false;
         s.records.push_back({value,at<std::uint32_t>(raw.data()+i+4)});
     }
-    achievements(m,b,s);
-    if(player(m,b)!=s.player||level(m,b)!=map)return false;
+    achievements(m,b,s,l);
+    if(player(m,b,l)!=s.player||level(m,b,l)!=map)return false;
     result=std::move(s);return true;
 }
 View model(const Snapshot& s){
-    View v;std::string key=s.level;
+    View v;v.edition=s.edition;std::string key=s.level;
     for(char& c:key)c=c=='\\'?'/':char(std::tolower(static_cast<unsigned char>(c)));
     int pos=-1;for(int i=0;i<11;++i)if(key==keys[i])pos=i;
     if(pos<0){v.state=State::other_map;return v;}
     v.state=State::ready;v.chapter=names[pos];v.level=key;v.player=s.player;
+    // During the Standard port, only the verified point ledger is exposed.
+    // Do not import Enhanced thresholds, task graphs or ending predictions
+    // until the effective patched level scripts and live observations agree.
+    if(s.edition==Edition::standard){
+        v.score_ready=true;
+        for(auto& r:s.records){v.score+=r.points;if(r.points>0)v.earned+=r.points;else v.lost-=r.points;}
+        v.forecast=METRO_TEXT("Normale Edition: Kapitelziele noch nicht verifiziert","Standard Edition: chapter targets not yet verified");
+        return v;
+    }
     v.threshold=pos==2?1:pos==5?70:pos==7?16:0;
     v.estimated=pos==5;v.score_ready=true;
     if(!s.records.empty()&&v.threshold){

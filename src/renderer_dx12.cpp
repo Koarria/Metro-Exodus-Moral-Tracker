@@ -1,6 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
 #include "renderer_dx12.h"
-#include "diagnostics.h"
 #include "render_surface.h"
 #include "frame_ring.h"
 #include "hud_m04.h"
@@ -12,7 +11,6 @@
 #include <imgui_impl_win32.h>
 #include <algorithm>
 #include <array>
-#include <atomic>
 #include <cstdio>
 #include <mutex>
 #include <string>
@@ -25,10 +23,6 @@ namespace {
 // No process-wide list of possibly stale swapchain pointers.
 constexpr GUID queue_key{0xb3de1a48,0x2148,0x4ab6,{0x8c,0x16,0x36,0x14,0x7d,0xaf,0x5c,0x21}};
 constexpr GUID color_key{0x934e46e0,0x3e9f,0x4e39,{0xb7,0x31,0xc1,0xb7,0xc9,0x46,0xca,0x53}};
-std::atomic<unsigned> notices{0};
-void once(unsigned bit,const char* msg) {
-    if(!(notices.fetch_or(bit)&bit))diagnostic("%s",msg);
-}
 template<class T> ComPtr<IUnknown> identity(T* p) {
     ComPtr<IUnknown> result;
     if(p)p->QueryInterface(IID_PPV_ARGS(&result));
@@ -209,7 +203,7 @@ FrameResult draw(State& s,IDXGISwapChain* sc,UINT flags) {
     ComPtr<ID3D12Device> device;
     if(FAILED(sc->QueryInterface(IID_PPV_ARGS(&sc3)))||FAILED(sc->GetDevice(IID_PPV_ARGS(&device))))return {};
     auto queue=attached_queue(sc,device.Get());
-    if(!queue){once(1,"DX12 Present gesehen, aber echte Queue noch nicht zugeordnet (warte auf neue Swapchain/ResizeBuffers1).");return {};}
+    if(!queue){return {};}
     auto chain_id=identity(sc),dev_id=identity(device.Get()),q_id=identity(queue.Get());
     if(!chain_id||!dev_id||!q_id)return {};
     auto index=sc3->GetCurrentBackBufferIndex();
@@ -234,18 +228,15 @@ FrameResult draw(State& s,IDXGISwapChain* sc,UINT flags) {
         if(!b.idle())return {}; // transition, no per-frame GPU wait
         b.reset();
         if(!b.init(k,device.Get(),queue.Get(),desc.OutputWindow)){
-            diagnostic("DX12 Backend-Initialisierung fehlgeschlagen (Format=%u).",unsigned(k.format));
             b.reset();s.selection.invalidate();s.retry.failed(candidate.key,GetTickCount64());return {};
         }
         s.retry.clear();++s.generation;
-        diagnostic("DX12 HUD aktiv: Renderer %llu, %ux%u, Format %u, Farbraum %u, Puffer %u.",
-                  static_cast<unsigned long long>(s.generation),k.width,k.height,unsigned(k.format),unsigned(k.color),k.buffers);
     }
     const bool h=(GetAsyncKeyState(s.settings.keys.hud)&0x8000)!=0;
     const bool d=(GetAsyncKeyState(s.settings.keys.hints)&0x8000)!=0;
     if(hotkeys::pressed(s.hud_down,h,focused))s.visible=!s.visible;
     auto view=tracker_view();
-    const auto count=tracker::tasks_for(view.level).size();
+    const auto count=view.edition==tracker::Edition::enhanced?tracker::tasks_for(view.level).size():0;
     s.hints.update(view.level,view.player,view.state==tracker::State::ready&&view.score_ready&&count>0);
     if(hotkeys::pressed(s.hints_down,d,focused))s.hints.toggle();
     if(!s.visible)return {s.selection.mark_ready(candidate,GetTickCount64()),false};
@@ -296,7 +287,6 @@ FrameResult draw(State& s,IDXGISwapChain* sc,UINT flags) {
         // Work was submitted but retirement cannot be verified. No reuse
         // or destruction of these resources unless the device is removed.
         b.unsafe=true;b.invalidated=true;
-        once(2,"DX12 Fence fehlgeschlagen: HUD zur Sicherheit deaktiviert.");
         return {};
     }
     ++s.submissions;
@@ -312,7 +302,7 @@ FrameResult renderer_present(IDXGISwapChain* sc,UINT flags) noexcept {
         auto& s=state();std::lock_guard<std::mutex> lock(s.mutex);
         try{return draw(s,sc,flags);}catch(...){
             s.backend.invalidated=true;s.selection.invalidate();
-            once(4,"DX12 HUD Fehler: Backend wird neu initialisiert.");return {};
+            return {};
         }
     } catch(...){return {};}
 }
@@ -333,8 +323,7 @@ void renderer_transition_begin(IDXGISwapChain* chain) noexcept {
             // wait in ordinary Present. No lingering backbuffer COM refs.
             if(s.backend.drain(1000)){
                 s.backend.reset();
-                diagnostic("DX12 Oberflaechenwechsel: Backend freigegeben.");
-            }else once(8,"DX12 Wechsel: GPU noch belegt; HUD wartet auf Abschluss.");
+            }
         }
     }catch(...){}
 }
@@ -348,8 +337,7 @@ void renderer_attach_queue(IDXGISwapChain* chain,IUnknown* u) noexcept {
         ComPtr<ID3D12Device> qdev,scdev;
         if(!q||FAILED(q->GetDevice(IID_PPV_ARGS(&qdev)))||
            FAILED(chain->GetDevice(IID_PPV_ARGS(&scdev)))||!same_object(qdev.Get(),scdev.Get()))return;
-        if(SUCCEEDED(chain->SetPrivateDataInterface(queue_key,q.Get())))
-            diagnostic("DX12 Swapchain mit echter Direct Queue verknuepft.");
+        (void)chain->SetPrivateDataInterface(queue_key,q.Get());
     }catch(...){}
 }
 void renderer_resize_queues(IDXGISwapChain3* chain,UINT count,IUnknown* const* qs) noexcept {
@@ -368,7 +356,6 @@ void renderer_resize_queues(IDXGISwapChain3* chain,UINT count,IUnknown* const* q
             for(UINT i=1;same&&i<count;++i)same=same_object(first.Get(),qs[i]);
             if(same){renderer_attach_queue(chain,first.Get());return;}
         }
-        diagnostic("ResizeBuffers1: keine eindeutige Direct Queue; HUD wartet.");
     }catch(...){}
 }
 void renderer_color_space(IDXGISwapChain3* chain,DXGI_COLOR_SPACE_TYPE color) noexcept {
