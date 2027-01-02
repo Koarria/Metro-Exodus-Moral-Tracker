@@ -44,7 +44,7 @@ DWORD WINAPI worker(void*){
                 }
                 if(GetTickCount64()-since>=2500){
                     auto view=tracker::model(stable);
-                    if(stable.edition==tracker::Edition::enhanced&&view.score_ready&&!tracker::tasks_for(view.level).empty()){
+                    if(view.score_ready&&!tracker::tasks_for(view.level).empty()){
                         // Publish the point ledger immediately when it changes. The
                         // optional graph read cannot suppress the verified signed total.
                         if(!shown||!(*shown==stable))publish(view);

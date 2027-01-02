@@ -1,6 +1,6 @@
 # Metro Exodus – Moral Tracker
 
-A **read-only in-game moral tracker** for Metro Exodus on Windows x64 (DirectX 12). The published beta supports Steam Enhanced Edition; this development branch adds an experimental Standard Edition reader. No Python, external program, web server or internet connection is required to use it.
+A **read-only in-game moral tracker** for Metro Exodus on Windows x64 (DirectX 12). The published beta supports Steam Enhanced Edition; this development branch adds Standard Edition support (not yet verified in-game). No Python, external program, web server or internet connection is required to use it.
 
 **Version 1.0.0 Beta.** German and English builds share the same logic. [Download the beta release](https://github.com/Koarria/Metro-Exodus-Moral-Tracker/releases/tag/v1.0.0-beta.1).
 
@@ -24,9 +24,9 @@ The OBS version requires only its portable EXE, not the in-game DLL. It provides
 
 1. Close the game.
 2. Download the **English** (EN) or **German** (DE) ZIP from the release (or the matching test artifact in Actions during development). Extract it.
-3. Find the Enhanced Edition installation directory using Steam's **Manage → Browse local files**.
+3. Find the installation directory of the desired edition using Steam's **Manage → Browse local files**.
 4. Back up any existing `dinput8.dll`. Do not overwrite another mod's loader. Copy the tracker DLL and INI next to `MetroExodus.exe`. To upgrade this tracker, replace its DLL; you may keep your INI preferences.
-5. Start the game.
+5. Select DirectX 12 in the Standard Edition and start the game.
 
 Uninstall: close the game and remove only this mod's `dinput8.dll` and `MetroExodusMoralTracker.ini`; restore a backed-up loader if applicable. No game save changes are required.
 
@@ -46,7 +46,7 @@ Edit `MetroExodusMoralTracker.ini` while the game is closed:
 
 ## Compatibility and limitations
 
-**Development branch P01 — not a public release.** The Enhanced Edition's existing logic is retained. The Standard Edition reader uses a separate verified memory layout and currently exposes only the raw signed ledger and chapter name; thresholds, hints and ending forecasts are intentionally disabled pending verification of patched game scripts and live testing. Select DirectX 12 in the Standard Edition. DirectX 11, other storefront builds and DLC are not validated. The OBS Edition is unchanged.
+**Development branch P02 — not a public release.** The same DLL supports both layouts. The current Standard patch_04 scripts confirm the same regional targets: Volga 1, Caspian 70, Taiga 16. Hint lists and task readers have been adapted. Standard runtime states and achievement markers are not yet verified in-game; regional task marks are conservative, and absence of companion markers is not treated as failure. Select DirectX 12 in the Standard Edition. DirectX 11, other storefront builds and DLC are not validated. The OBS Edition is unchanged.
 
 This branch selects a layout using specific machine-code checks instead of a whole-file SHA-256 lock. An update can remain compatible if the verified addresses and layouts are unchanged. Unrecognized or ambiguous layouts are rejected. There is no runtime diagnostic logger; a future troubleshooting build would be separate. See [port status](PORT_STANDARD.md).
 

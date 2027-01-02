@@ -164,6 +164,7 @@ TaskResult caspian_marks(const Snapshot& s,const Caspian& g){
 }
 struct TaskReader::Impl{
     std::string key;
+    Edition edition=Edition::unknown;
     Addr player=0;
     std::uint64_t next_search=0;
     std::map<Addr,std::pair<unsigned,Addr>> locators;
@@ -176,22 +177,22 @@ TaskReader::~TaskReader()=default;
 void TaskReader::reset(){*p=Impl{};}
 TaskResult TaskReader::update(Memory& m,Addr b,const Snapshot& s,std::uint64_t now){
     using namespace graph;
-    if(s.edition!=Edition::enhanced){reset();return {};}
+    if(s.edition==Edition::unknown){reset();return {};}
     TaskResult empty;empty.unattributed_loss=loss(s);
     auto key=normalize_level(s.level);
-    if(key!=p->key||p->player!=s.player){reset();p->key=key;p->player=s.player;}
-    if(tasks_for(key).empty()||!s.player||!code_ok(m,b)){reset();return empty;}
+    if(key!=p->key||p->player!=s.player||p->edition!=s.edition){reset();p->key=key;p->player=s.player;p->edition=s.edition;}
+    if(tasks_for(key).empty()||!s.player||!code_ok(m,b,s.edition)){reset();return empty;}
     bool is_caspian=key==caspian;
-    if(!is_caspian&&
+    if(s.edition==Edition::enhanced&&!is_caspian&&
        (pointer(m,b+sender+0x228)!=b+0x6cd1f0||pointer(m,b+0x13dcbd8+8)!=b+0x2c9380||
         !verify(m,b,{0x6cd480,"807e7802488d85c8010000488d565048894424200f94c34c8bc7448bcbe86e48f9ff"}))){
         reset();return empty;
     }
-    auto& catalog=specs(key);
+    auto& catalog=specs(key,s.edition);
     if(now>=p->next_search){
         p->next_search=now+15000;p->locators.clear();
         // Only the engine's graph registry; no process-wide scanning.
-        auto registry=bytes(m,b+table,table_size*8);
+        auto registry=bytes(m,b+table_for(s.edition),table_size*8);
         if(registry.size()!=table_size*8){p->previous.reset();return empty;}
         std::map<Addr,std::vector<std::pair<unsigned,Addr>>> hits;
         std::map<int,std::vector<const Spec*>> by_count;
@@ -201,10 +202,10 @@ TaskResult TaskReader::update(Memory& m,Addr b,const Snapshot& s,std::uint64_t n
             auto h=bytes(m,a,0x34);if(h.empty()||h[0x30]<1||h[0x30]>3)continue;
             int n=at<std::uint16_t>(h,0x12);
             if(is_caspian){
-                if(n==87&&inspect_caspian(m,b,i,a))hits[0].emplace_back(i,a);
+                if(n==87&&inspect_caspian(m,b,i,a,s.edition))hits[0].emplace_back(i,a);
             }else{
                 auto it=by_count.find(n);
-                if(it!=by_count.end())for(auto sp:it->second)if(inspect(m,b,i,a,*sp))hits[sp->id].emplace_back(i,a);
+                if(it!=by_count.end())for(auto sp:it->second)if(inspect(m,b,i,a,*sp,s.edition))hits[sp->id].emplace_back(i,a);
             }
         }
         for(auto& [id,vec]:hits)if(vec.size()==1)p->locators[id]=vec[0];
@@ -213,7 +214,7 @@ TaskResult TaskReader::update(Memory& m,Addr b,const Snapshot& s,std::uint64_t n
     p->previous=s;
     if(is_caspian){
         auto it=p->locators.find(0);if(it==p->locators.end()){p->prior_caspian.reset();return empty;}
-        auto g=inspect_caspian(m,b,it->second.first,it->second.second);
+        auto g=inspect_caspian(m,b,it->second.first,it->second.second,s.edition);
         if(!g){p->locators.erase(it);p->next_search=now+2000;p->prior_caspian.reset();return empty;}
         auto result=caspian_marks(s,*g);
         bool same=settled&&p->prior_caspian&&*p->prior_caspian==*g;
@@ -224,12 +225,18 @@ TaskResult TaskReader::update(Memory& m,Addr b,const Snapshot& s,std::uint64_t n
     std::vector<Observed> current;
     for(auto& sp:catalog){
         auto it=p->locators.find(sp.id);if(it==p->locators.end())continue;
-        auto found=inspect(m,b,it->second.first,it->second.second,sp);
+        auto found=inspect(m,b,it->second.first,it->second.second,sp,s.edition);
         if(found)current.push_back(std::move(*found));
         else {p->locators.erase(it);p->next_search=std::min(p->next_search,now+2000);}
     }
     bool same=settled&&current==p->prior_regional;
     p->prior_regional=current;
-    return same?regional_marks(s,current):empty;
+    if(!same)return empty;
+    auto result=regional_marks(s,current);
+    if(s.edition==Edition::standard)for(auto& [key,mark]:result.marks){
+        if(mark.mark==Mark::done)mark.mark=Mark::likely;
+        if(mark.mark==Mark::deduction)mark.mark=Mark::likely_deduction;
+    }
+    return result;
 }
 }

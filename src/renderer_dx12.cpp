@@ -236,7 +236,7 @@ FrameResult draw(State& s,IDXGISwapChain* sc,UINT flags) {
     const bool d=(GetAsyncKeyState(s.settings.keys.hints)&0x8000)!=0;
     if(hotkeys::pressed(s.hud_down,h,focused))s.visible=!s.visible;
     auto view=tracker_view();
-    const auto count=view.edition==tracker::Edition::enhanced?tracker::tasks_for(view.level).size():0;
+    const auto count=tracker::tasks_for(view.level).size();
     s.hints.update(view.level,view.player,view.state==tracker::State::ready&&view.score_ready&&count>0);
     if(hotkeys::pressed(s.hints_down,d,focused))s.hints.toggle();
     if(!s.visible)return {s.selection.mark_ready(candidate,GetTickCount64()),false};

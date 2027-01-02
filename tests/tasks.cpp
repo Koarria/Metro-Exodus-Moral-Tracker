@@ -9,17 +9,20 @@ using namespace tracker;
 using namespace tracker::graph;
 namespace fixture_data {
 #include "graph_catalog.inc"
+#include "standard_graph_profile.inc"
 }
 constexpr Addr B=0x140000000,G=0x29000000,VEC=0x29100000,START=0x2a000000,LINK=0x2b000000,BANK=0x25000000;
 constexpr unsigned IDX=15;
 struct Fake:Memory{
+    Edition edition=Edition::enhanced;
     std::map<Addr,std::uint8_t> data;
     std::vector<Addr> registry=std::vector<Addr>(table_size);
     Addr edge_next=LINK;std::uint32_t handle=0x02001000;
     bool read(Addr a,void* out,std::size_t n)override{
-        if(a==B+table&&n==registry.size()*8){std::memcpy(out,registry.data(),n);return true;}
-        if(a>=B+table&&a<B+table+registry.size()*8&&n==8&&(a-B-table)%8==0){
-            std::memcpy(out,&registry[(a-B-table)/8],8);return true;
+        auto root=table_for(edition);
+        if(a==B+root&&n==registry.size()*8){std::memcpy(out,registry.data(),n);return true;}
+        if(a>=B+root&&a<B+root+registry.size()*8&&n==8&&(a-B-root)%8==0){
+            std::memcpy(out,&registry[(a-B-root)/8],8);return true;
         }
         auto* p=static_cast<std::uint8_t*>(out);
         for(std::size_t i=0;i<n;++i){auto it=data.find(a+i);if(it==data.end())return false;p[i]=it->second;}
@@ -32,6 +35,11 @@ struct Fake:Memory{
         for(std::size_t i=0;i<std::strlen(s.hex)/2;++i)put<std::uint8_t>(B+s.rva+i,std::uint8_t(digit(s.hex[2*i])*16+digit(s.hex[2*i+1])));
     }
     void codes(){
+        if(edition==Edition::standard){
+            for(auto& sig0:fixture_data::standard_graph_signatures)sig(sig0);
+            for(auto& x:fixture_data::standard_graph_slots)put(B+x.vt+x.offset,B+x.rva);
+            return;
+        }
         for(auto& s:fixture_data::task_signatures)sig(s);
         for(auto& x:fixture_data::task_slots)put(B+x.vt+x.offset,B+x.rva);
         for(auto& c:fixture_data::extra_checks){for(auto& x:c.slots)put(B+x.vt+x.offset,B+x.rva);for(auto& s:c.sigs)sig(s);}
@@ -40,7 +48,7 @@ struct Fake:Memory{
     }
     void name(Addr a,const std::string& n){
         auto h=handle;handle+=0x100;
-        auto at=BANK+(h&0xffffff);put(B+0x1696410+16,BANK);
+        auto at=BANK+(h&0xffffff);put(B+(edition==Edition::standard?0x175f140:0x1696410)+16,BANK);
         put<std::uint32_t>(at+8,1);put<std::uint32_t>(at+12,0);put<std::uint16_t>(at+16,std::uint16_t(n.size()));
         put<std::uint8_t>(at+18,0);put<std::uint8_t>(at+19,2);
         for(std::size_t i=0;i<=n.size();++i)put<std::uint8_t>(at+20+i,std::uint8_t(n.c_str()[i]));
@@ -49,9 +57,9 @@ struct Fake:Memory{
     void vec(Addr a,Addr p,std::uint16_t n){put(a,p);put(a+8,n);put(a+10,n);}
     void edges(Addr a,Addr off,const Edges& e){
         vec(a+off,edge_next,std::uint16_t(e.size()));
-        for(auto& [target,cb]:e){put(edge_next,target);put(edge_next+8,B+cb);edge_next+=16;}
+        for(auto& [target,cb]:e){put(edge_next,target);put(edge_next+8,B+(edition==Edition::standard?fixture_data::standard_callbacks.at(cb):cb));edge_next+=16;}
     }
-    void node(Addr a,Addr vt,unsigned idx=IDX){zero(a,0x100);put(a,B+vt);put<std::uint16_t>(a+0xc,std::uint16_t(idx));}
+    void node(Addr a,Addr vt,unsigned idx=IDX){zero(a,0x100);put(a,B+(edition==Edition::standard?fixture_data::standard_vtables.at(vt):vt));put<std::uint16_t>(a+0xc,std::uint16_t(idx));}
     void header(const std::vector<Addr>& nodes,Addr address=G,Addr vector=VEC,unsigned idx=IDX){
         zero(address,0x34);vec(address+8,vector,std::uint16_t(nodes.size()));put<std::uint8_t>(address+0x30,1);
         for(std::size_t i=0;i<nodes.size();++i)put(vector+i*8,nodes[i]);
@@ -64,8 +72,8 @@ Snapshot sample(std::string map,std::initializer_list<int> values){
     return s;
 }
 struct Desert {Fake m;Snapshot s;Addr cnt=0,saul_signal=0,saul_locker=0,help_signal=0,help_locker=0;};
-Desert desert(){
-    Desert d;auto& m=d.m;m.codes();
+Desert desert(Edition e=Edition::enhanced){
+    Desert d;auto& m=d.m;m.edition=e;m.codes();
     std::vector<Addr> nodes;
     auto node=[&](Addr vt){auto a=START+nodes.size()*0x100;nodes.push_back(a);m.node(a,vt);return a;};
     auto h=node(hub);d.cnt=node(counter);auto add=node(0x1414f08),other=node(hub);
@@ -80,7 +88,7 @@ Desert desert(){
     }
     auto failure_hub=node(hub),send=node(sender);
     m.name(send+0x50,"bad_karma_track");m.edges(failure_hub,0x20,{{send,0xab5a4}});
-    m.sig({0xab5a4,"488b01ffa028020000"});
+    if(e==Edition::enhanced)m.sig({0xab5a4,"488b01ffa028020000"});
     for(auto& [name,key]:fixture_data::fail_signals){
         auto r=node(signal),l=node(locker);m.name(r+0x80,name);
         bool done=key=="canyon_failure";
@@ -91,23 +99,25 @@ Desert desert(){
     m.name(r+0x80,"_glob_slave_killed_by_player");m.put<std::uint8_t>(r+0x30,1);m.put<std::uint8_t>(de+0x48,5);
     m.put<std::int32_t>(minus+0x38,-1);m.edges(r,0x20,{{failure_hub,0x25708c},{de,0xa0a50}});
     m.edges(de,0x20,{{d.cnt,0xab524}});m.edges(de,0x30,{{minus,0xe763c}});
+    if(e==Edition::enhanced){
     m.put(B+counter+0x238,B+0xa0350);m.put(B+delay+0x230,B+0x2c96fc);
     m.sig({0xa0350,"8b41103d0100008075038b4114ffc080791800894110"});
     m.sig({0x2c9829,"488d4b20e88e1e360083c7ff75f2"});
+    }
     while(nodes.size()<87)node(hub);
     m.header(nodes);m.put<std::int32_t>(d.cnt+0x10,70);m.put<std::int32_t>(d.cnt+0x14,70);
     m.put<std::uint8_t>(d.cnt+0x18,1);m.put<std::int32_t>(d.cnt+0x40,0);
     d.s=sample("m3/08_desert",{1,1,1,1,1,-1,-1,-1,-1,-1});
-    return d;
+    d.s.edition=e;return d;
 }
 Addr node_vt(Kind k){
     const Addr a[]={0x13cbd88,0x141b660,0x115a028,signal,sender,0x13dcbd8,locker,0x13d6e98,0x1407fb0,0x115f1b0,0x115bb08};
     return a[static_cast<unsigned>(k)];
 }
-Fake wolf(){
+Fake wolf(Edition e=Edition::enhanced){
     auto& specs0=fixture_data::taiga_specs;
     auto& spec=*std::find_if(specs0.begin(),specs0.end(),[](auto& s){return s.id==0xa212c1;});
-    Fake m;m.codes();std::vector<Addr> nodes;
+    Fake m;m.edition=e;m.codes();std::vector<Addr> nodes;
     for(int i=0;i<spec.count;++i)nodes.push_back(START+Addr(i)*0x100);
     auto name=[&](int i,Kind k,const char* n){m.node(nodes[i],node_vt(k));m.name(nodes[i]+(k==Kind::receiver?0x80:0x50),n);};
     for(auto& a:spec.main.anchors)name(a.pos,a.kind,a.name);
@@ -133,6 +143,25 @@ int main(){
     // The Standard profile must never read Enhanced graph addresses.
     auto normal=d.s;normal.edition=Edition::standard;
     TaskReader standard_reader;assert(!standard_reader.update(d.m,B,normal,800).valid);
+    auto nd=desert(Edition::standard);
+    assert(code_ok(nd.m,B,Edition::standard)&&!code_ok(nd.m,B,Edition::enhanced));
+    auto ng=inspect_caspian(nd.m,B,IDX,G,Edition::standard);
+    assert(ng&&ng->negative_route&&ng->failures.count("canyon_failure"));
+    assert(!standard_reader.update(nd.m,B,nd.s,0).valid);
+    r=standard_reader.update(nd.m,B,nd.s,700);
+    assert(r.valid&&r.counter_verified&&r.marks.at("saul").mark==Mark::done);
+    nd.m.put<std::uint8_t>(nd.saul_signal+0x30,1);
+    nd.m.put<std::uint32_t>(nd.saul_locker+0x34,2);
+    nd.m.put<std::uint8_t>(nd.help_signal+0x30,0);
+    nd.m.put<std::uint32_t>(nd.help_locker+0x34,3);
+    assert(!standard_reader.update(nd.m,B,nd.s,1400).valid);
+    r=standard_reader.update(nd.m,B,nd.s,2100);
+    assert(r.valid&&r.marks.count("slave_help")&&!r.marks.count("saul"));
+    nd.m.put<std::int32_t>(nd.cnt+0x10,69);
+    assert(!standard_reader.update(nd.m,B,nd.s,2800).valid);
+    nd.m.put<std::uint8_t>(B+fixture_data::standard_graph_signatures[0].rva,0xcc);
+    assert(!code_ok(nd.m,B,Edition::standard));
+    assert(!standard_reader.update(nd.m,B,nd.s,3500).valid);
     // Same +5, changed task identity. No stale state or denomination guessing.
     d.m.put<std::uint8_t>(d.saul_signal+0x30,1);d.m.put<std::uint32_t>(d.saul_locker+0x34,2);
     d.m.put<std::uint8_t>(d.help_signal+0x30,0);d.m.put<std::uint32_t>(d.help_locker+0x34,3);
@@ -149,6 +178,14 @@ int main(){
     assert(!reader.update(m,B,s,1400).valid);
     r=reader.update(m,B,s,2100);assert(r.valid&&!r.marks.count("wolf")&&r.marks.at("wolf_harm").mark==Mark::deduction);
     m.registry[IDX]=0;assert(!reader.update(m,B,s,2800).valid);
+    auto nw=wolf(Edition::standard);s=sample("m3/12_valley",{10});s.edition=Edition::standard;
+    nw.put<std::uint32_t>(START+218*0x100+0x34,435);
+    nw.put<std::uint32_t>(START+39*0x100+0x34,435);
+    reader.reset();assert(!reader.update(nw,B,s,0).valid);
+    r=reader.update(nw,B,s,700);assert(r.valid&&r.marks.at("wolf").mark==Mark::likely);
+    nw.put<std::uint32_t>(START+337*0x100+0x34,435);s.records={{-5,0}};
+    assert(!reader.update(nw,B,s,1400).valid);
+    r=reader.update(nw,B,s,2100);assert(r.valid&&r.marks.at("wolf_harm").mark==Mark::likely_deduction);
     // Confirm two different -50 rows only if the ledger has both entries.
     using K=Kind;using F=Field;
     std::vector<Observed> volga={{0x1aae387,0x100000,1,473,{val(69,K::objective,F::completed,1)}},

@@ -127,7 +127,10 @@ void achievements(Memory& m,Addr b,Snapshot& s,const Layout& l){
 constexpr const char* keys[]={"m3/01_dead_moscow","m3/05_winter","m3/06_bridge","m3/06_spring","m3/07_yamantau","m3/08_desert","m3/08_summer","m3/12_valley","m3/12_autumn","m3/13_deadcity","m3/14_outro"};
 constexpr const char* names[]={METRO_TEXT("Moskau","Moscow"),METRO_TEXT("Winter","Winter"),METRO_TEXT("Die Wolga","The Volga"),METRO_TEXT("Frühling","Spring"),METRO_TEXT("Yamantau","Yamantau"),METRO_TEXT("Die Kaspische Wüste","The Caspian"),METRO_TEXT("Sommer","Summer"),METRO_TEXT("Die Taiga","The Taiga"),METRO_TEXT("Herbst","Autumn"),METRO_TEXT("Die tote Stadt","The Dead City"),METRO_TEXT("Finale","Finale")};
 }
-std::optional<std::string> task_string(Memory& m,Addr b,std::uint32_t h){return string_at(m,b,h,enhanced);}
+std::optional<std::string> task_string(Memory& m,Addr b,std::uint32_t h,Edition e){
+    if(e==Edition::unknown)return {};
+    return string_at(m,b,h,e==Edition::standard?standard:enhanced);
+}
 Edition detect_edition(Memory& m,Addr b){auto l=layout_for(m,b);return l?l->edition:Edition::unknown;}
 bool verify(Memory& m,Addr b,const Signature& sig){
     auto digit=[](char c){return c<='9'?c-'0':c-'a'+10;};
@@ -162,15 +165,7 @@ View model(const Snapshot& s){
     int pos=-1;for(int i=0;i<11;++i)if(key==keys[i])pos=i;
     if(pos<0){v.state=State::other_map;return v;}
     v.state=State::ready;v.chapter=names[pos];v.level=key;v.player=s.player;
-    // During the Standard port, only the verified point ledger is exposed.
-    // Do not import Enhanced thresholds, task graphs or ending predictions
-    // until the effective patched level scripts and live observations agree.
-    if(s.edition==Edition::standard){
-        v.score_ready=true;
-        for(auto& r:s.records){v.score+=r.points;if(r.points>0)v.earned+=r.points;else v.lost-=r.points;}
-        v.forecast=METRO_TEXT("Normale Edition: Kapitelziele noch nicht verifiziert","Standard Edition: chapter targets not yet verified");
-        return v;
-    }
+    // Both effective patched campaigns have the same proven chapter targets.
     v.threshold=pos==2?1:pos==5?70:pos==7?16:0;
     v.estimated=pos==5;v.score_ready=true;
     if(!s.records.empty()&&v.threshold){
@@ -194,7 +189,8 @@ View model(const Snapshot& s){
         auto& c=v.companions[i];
         if(p==Presence::present)c=pos>=region[i]?Companion::positive:Companion::conflict;
         else if(p==Presence::unknown)c=Companion::unknown;
-        else c=pos==region[i]?Companion::active:pos<region[i]?Companion::pending:Companion::missing;
+        else c=pos==region[i]?Companion::active:pos<region[i]?Companion::pending:
+            s.edition==Edition::standard?Companion::unknown:Companion::missing;
         v.positive+=c==Companion::positive;conflict|=c==Companion::conflict;
         future+=c==Companion::active||c==Companion::pending||c==Companion::unknown;
     }
@@ -204,6 +200,9 @@ View model(const Snapshot& s){
     if(!v.forecast_valid)v.forecast=METRO_TEXT("Kapitelstatus noch nicht auswertbar","Chapter status not available yet");
     else if(good||full||v.positive>=2){v.forecast_good=true;v.forecast=good?METRO_TEXT("Gutes Ende erkannt","Good ending detected"):full?METRO_TEXT("Alle drei Kapitel erfolgreich","All three chapters successful"):METRO_TEXT("Gutes Ende voraussichtlich gesichert","Good ending likely secured");}
     else if(bad||v.positive+future<2){v.forecast_bad=true;v.forecast=bad?METRO_TEXT("Schlechtes Ende erkannt","Bad ending detected"):METRO_TEXT("Gutes Ende möglicherweise gefährdet","Good ending may be at risk");}
+    else if(s.edition==Edition::standard)v.forecast=v.positive==1?
+        METRO_TEXT("Noch 1 guter Ausgang nachzuweisen","1 more good outcome to confirm"):
+        METRO_TEXT("Noch 2 gute Ausgänge nachzuweisen","2 more good outcomes to confirm");
     else v.forecast=v.positive==1?METRO_TEXT("Noch 1 guter Kapitel-Ausgang nötig","Need 1 more good chapter outcome"):METRO_TEXT("Noch 2 gute Kapitel-Ausgänge nötig","Need 2 more good chapter outcomes");
     return v;
 }

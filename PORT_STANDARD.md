@@ -1,27 +1,24 @@
-# Standard Edition port — P01 (development)
+# Standard Edition port — P02 (development)
 
-Status: 2027-01-02. Based on the existing M06 Enhanced Edition branch. Not a public release or a claim of in-game compatibility.
+Status: 2027-01-02. Based on the existing M06 Enhanced Edition branch. Not a public release or a claim of live compatibility. One DE/EN Ingame build per language, both editions supported by the same DLL. No change to OBS Edition.
 
-## Scope
+## Verified static findings
 
-- Same DE/EN Ingame DLL, independent memory layouts; no change to the standalone OBS Edition.
-- Runtime whole-executable SHA-256 lock removed. Exact code checks distinguish the layouts. Unknown/ambiguous layouts fail closed; an update that changes the checked code/addresses may still require a new profile.
-- Standard Edition: raw signed moral ledger, chapter name, gained/lost totals only. Existing Enhanced thresholds, graph reader, task displays and ending forecast remain unchanged. No Standard task/ending predictions until current patched scripts and live observations have been checked.
-- The production DLL has no diagnostic logger, diagnostic INI option or log file output.
-- DX12 only in this stage. DirectX 11 is separate future work.
+- Both supplied executables independently match their respective signed-ledger/level/achievement access layouts. Standard vs. Enhanced RVAs: level root 0x175fa28 / 0x1696ce0, string pool 0x175f140 / 0x1696410, achievement root 0x175f9d0 / 0x1696cd0; player getter vtable slots +0x848 / +0x860, ledger +0x3298 / +0x3668. The signed int32 points + uint32 string handle record has stride 8 in both editions.
+- The four supplied effective patch_04 records were extracted and checked. Volga (32,048,224 bytes) and Taiga (27,244,205 bytes) have the same final point checks as Enhanced: >=1 and >=16. The Caspian (36,353,736 bytes) has the same 87-node / 117-edge central moral graph and reference counter starting at 70, compared against zero; base-level value 80 does not apply to the patched level. The Finale record (3,344,111 bytes) contains the companion outcome / ending logic.
+- The 26 existing regional task graph fingerprints were individually compared against the effective Standard level files. 20 have matching structural sequences; six were adapted (farm, three camps, trap, bandit rescue). The removed farm edge leads to an activity-end signal; the death receiver to locker and independent objective route remain present in both versions. The Caspian shared counter/award graph was separately compared.
+- Standard graph registry RVA 0x1634d30, with independent vtables and callback mapping. Graph membership, named signals, field layouts, edge targets and callbacks are checked. The Enhanced rules and registry remain separate. The task reader requires stable successive observations and matching points before emitting task marks.
 
-## Static analysis
+## Runtime scope and uncertainty
 
-The two provided executable samples independently matched all 17 signatures of their respective profiles (zero matches for the other profile). Signed int32 points + uint32 string handle, 8-byte stride in both; vector header capacity/count at +8/+10.
-Standard vs. Enhanced RVAs: root 0x175fa28 / 0x1696ce0, string pool 0x175f140 / 0x1696410, achievement root 0x175f9d0 / 0x1696cd0; player getter vtable slots +0x848 / +0x860, ledger +0x3298 / +0x3668. The Standard signed sum/check and string/achievement access paths were independently examined.
+- Standard uses the same HUD, F10/F11, signed ledger, chapter targets and task list as Enhanced. Regional task marks remain conservative (likely rather than confirmed); Caspian requires exact reconciliation with the actual regional counter and event ledger. The established Enhanced marks are unchanged.
+- Standard companion outcome access uses the independently verified memory layout. Short marker names and state lifetimes still need live confirmation; absence of a marker for a prior chapter is therefore treated as unknown, not failure. This does not claim that every end-of-chapter marker is validated.
+- No whole-executable hash or exact version-string lock. Structural code and pointer checks select the correct layout and reject unknown/ambiguous layouts. An update that leaves these structures intact may work without a mod update.
+- No runtime diagnostics, log file output, or diagnostic option in the regular DLL. No original game executables or game data are bundled.
+- DX12 only in this stage. DirectX 11, other storefronts and DLC are not validated.
 
-The provided base-level scripts decompress successfully. Volga and Taiga base versions contain final checks at 1 and 16 respectively; Caspian's base central graph contains a different counter class with serialized value 80 instead of the Enhanced remaining-points counter starting at 70. This is not a verified target for the installed game: the patch indexes show all four relevant levels are replaced by patch_04. The graph structures and offsets also differ from EE; reusing EE graph offsets is unsafe.
+## Verification before public release
 
-## Remaining verification
+Automated tests cover both profiles, signed ledger rollover/rollback, chapter targets, stale/mismatched graph states, malformed data, wrong-edition rejection, and regional task attribution with independently separated synthetic fixtures. Windows CI builds both language variants and runs DX12 WARP HUD tests (including Standard hints and Enhanced regression). Static and synthetic tests cannot replace a live engine check.
 
-1. Extract the four effective level.bin records from patch_04 (Volga, Caspian, Taiga, Finale).
-2. Compare the patched moral award, outcome and achievement graphs; derive Standard graph runtime layout and matching fingerprints independently.
-3. Build and run the Windows x64 tests in both languages; existing portable regressions (including the new fixture tests) passed locally. The Windows WARP test includes a Standard HUD smoke test but was not run locally.
-4. Actual DX12 game test of each edition: startup, chapter detection, points, reload, transition, F10; afterward validate Standard goal/hints, positive and negative outcomes. DX11 and other storefronts remain untested.
-
-No game executables or game data are included.
+Recommended minimal real-game test: one normal-edition DX12 session in any moral chapter, HUD and hints visible, one positive moral event, quickload to restore the previous score. One short Enhanced checkpoint launch is recommended to verify startup regression. Existing saves may be used; no campaign replay, all-task walkthrough or diagnostic dump is required. Only if a problem is found, make a separate targeted diagnostic build.

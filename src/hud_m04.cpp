@@ -204,7 +204,7 @@ hud::LayoutReport hud_draw_m04(const tracker::View& v,const hotkeys::Settings& s
     if(!bold)bold=normal;
     const bool ready=v.state==State::ready;
     const auto& catalog=tracker::tasks_for(v.level);
-    const bool show=v.edition==tracker::Edition::enhanced&&ready&&v.score_ready&&hints.visible&&!catalog.empty();
+    const bool show=ready&&v.score_ready&&hints.visible&&!catalog.empty();
     constexpr float w=440,gap=12,margin=16;
     float scale=std::min({std::clamp(height/1080.f,.45f,2.5f)*float(settings.scale)/100.f,
         width/(w+2*margin+(show?700+2*gap:0)),height/440.f});
@@ -216,23 +216,6 @@ hud::LayoutReport hud_draw_m04(const tracker::View& v,const hotkeys::Settings& s
         d.text(16,49,18,c.muted,v.state==State::incompatible?METRO_TEXT("Spielversion nicht unterstützt","Unsupported game version"):
             v.state==State::other_map?METRO_TEXT("Für dieses Kapitel nicht verfügbar","Unavailable for this chapter"):METRO_TEXT("Warte auf Spielstand ...","Waiting for save ..."));
         d.text(16,82,16,c.muted,hotkeys::label(settings.keys.hud)+" HUD");
-        return {};
-    }
-    if(v.edition==tracker::Edition::standard){
-        const std::string footer=hotkeys::label(settings.keys.hud)+" HUD";
-        const std::string note=METRO_TEXT("Normale Edition: Kapitelziele und Hinweise noch nicht verifiziert",
-                                          "Standard Edition: chapter targets and hints not yet verified");
-        const float h=163+std::max(18.f,d.height(note,17,w-32))+26;
-        d.box(w,h);
-        d.fill(10,10,14,35,c.amber,1);
-        d.text(24,11,20,c.ink,v.chapter,true);
-        d.right(w-15,15,14,c.muted,METRO_TEXT("MORALPUNKTE","MORAL POINTS"),true);
-        d.fill(10,44,w-10,137,c.card);
-        d.text(20,50,44,c.ink,std::to_string(v.score),true);
-        d.text(20,105,18,c.ink,"+"+std::to_string(v.earned)+METRO_TEXT(" erhalten"," earned"));
-        d.right(w-20,105,18,c.muted,"-"+std::to_string(v.lost)+METRO_TEXT(" verloren"," lost"));
-        d.text(16,147,17,c.muted,note,false,w-32);
-        d.text(16,h-25,16,c.muted,footer);
         return {};
     }
     const float card_end=v.threshold?190.f:137.f;

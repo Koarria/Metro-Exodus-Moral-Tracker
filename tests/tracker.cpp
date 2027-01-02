@@ -90,11 +90,20 @@ int main(){
     assert(detect_edition(m,B)==Edition::standard);
     assert(capture(m,B,s)&&capture(m,B,s2)&&s==s2&&s.edition==Edition::standard);
     v=model(s);assert(v.state==State::ready&&v.edition==Edition::standard&&v.score_ready&&v.score==-95&&v.earned==5&&v.lost==100);
-    assert(v.threshold==0&&!v.forecast_valid&&!v.tasks.valid&&!v.impossible);
-    m.map("m3/08_desert");m.points({10,-5,20});m.achievements({"d1","d2"});
+    assert(v.threshold==1&&v.forecast_valid&&!v.tasks.valid&&v.impossible);
+    m.map("m3/08_desert");m.points({1,1,-1});m.achievements({"d1","d2"});
     assert(capture(m,B,s)&&s.achievements_valid&&s.markers[0]==Presence::present&&s.markers[1]==Presence::present);
-    v=model(s);assert(v.score==25&&v.threshold==0&&!v.forecast_valid);
+    v=model(s);assert(v.score==1&&v.threshold==70&&v.forecast_good);
     m.points({});assert(capture(m,B,s2)&&!(s2==s)); // checkpoint rollback
+    auto boundary=s2;boundary.records.assign(69,{1,0});assert(model(boundary).score==69&&model(boundary).threshold==70);
+    boundary.records.push_back({1,0});assert(model(boundary).score==70);
+    boundary.level="m3/12_valley";boundary.records={{5,0},{10,0}};
+    assert(model(boundary).score==15&&model(boundary).threshold==16);
+    boundary.records.push_back({5,0});assert(model(boundary).score==20);
+    boundary.level="m3/06_bridge";boundary.records.clear();boundary.markers.fill(Presence::absent);
+    assert(model(boundary).score==0&&model(boundary).threshold==1);
+    boundary.records={{5,0}};assert(model(boundary).score==5);
+    boundary.level="m3/12_valley";assert(model(boundary).companions[0]==Companion::unknown&&!model(boundary).forecast_bad);
     assert(model(s2).score==0);
     m.put<std::uint8_t>(B+standard_achievement_signatures[0].rva,0xcc);
     assert(capture(m,B,s)&&!s.achievements_valid&&model(s).score_ready);
